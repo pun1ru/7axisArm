@@ -122,7 +122,9 @@ class MujocoEngine:
         self.mj.mj_forward(self.model, self.data)
 
 
-def make_engine(prefer_mujoco: bool = True):
+def make_engine(prefer_mujoco: bool = True, joints: int = 7):
+    if joints != 7:                 # robot.xml 只有七轴模型，其他关节数用内置简化模型
+        return KinematicEngine(joints)
     if prefer_mujoco and HAVE_MUJOCO and MODEL_XML.exists():
         try:
             return MujocoEngine()
@@ -145,9 +147,9 @@ class SimBackend(RobotBackend):
     can_estop = True
 
     def __init__(self, rate_hz: int = 200, realtime: float = 1.0, prefer_mujoco: bool = True,
-                 engine=None) -> None:
+                 engine=None, joints: int = 7) -> None:
         super().__init__()
-        self.engine = engine or make_engine(prefer_mujoco)
+        self.engine = engine or make_engine(prefer_mujoco, joints)
         self.n = self.engine.n
         # 采样周期必须是仿真步长的整数倍；不整除时取最接近的，并按实际频率报告
         self.steps_per_sample = max(1, int(1.0 / (rate_hz * self.engine.dt) + 0.5))

@@ -76,7 +76,7 @@ def install_excepthook() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     from . import config
-    ap = argparse.ArgumentParser(description="七轴机械臂上位机")
+    ap = argparse.ArgumentParser(description="六 / 七轴机械臂上位机")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--mock", action="store_true", help="启动后连接模拟设备")
     g.add_argument("--sim", action="store_true", help="启动后连接仿真")
@@ -84,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--replay", help="启动后回放 CSV")
     ap.add_argument("--baud", type=int, default=None)
     ap.add_argument("--rate", type=int, default=None, help="模拟设备上报频率 Hz")
+    ap.add_argument("--joints", type=int, choices=(6, 7), default=None,
+                    help="机型关节数，默认读 config/settings.toml 的 [arm].joints")
     ap.add_argument("--log", default=None)
     ap.add_argument("--check", action="store_true", help="只检查依赖与界面能否构造，然后退出（给启动脚本自检用）")
     a = ap.parse_args(argv)
@@ -113,8 +115,39 @@ def main(argv: list[str] | None = None) -> int:
     from .model.backend import MockBackend, SerialBackend
     from .model.sim import SimBackend
     from .ui.main_window import MonitorWindow
-    ctrl = MonitorController(buffer_capacity=int(cfg["ui"]["buffer_seconds"] * 500))
-    w = MonitorWindow(ctrl, config=cfg)
+    from PySide6.QtCore import QTimer
+    from .robot_spec import MAX_JOINTS, MIN_JOINTS, valid_joint_count
+
+    joints = a.joints if a.joints is not None else int(cfg["arm"]["joints"])
+    if not valid_joint_count(joints):
+        ap.error(f"关节数应为 {MIN_JOINTS}..{MAX_JOINTS}，实际 {joints}")
+    current: list = []                  # 当前窗口；切换机型时整体重建
+
+    def make_window(n: int):
+        ctrl = MonitorController(buffer_capacity=int(cfg["ui"]["buffer_seconds"] * 500), joint_count=n)
+        win = MonitorWindow(ctrl, joint_count=n, config=cfg)
+        # 延后一拍再换：不在下拉框自己的信号槽里销毁它所在的窗口
+        win.arm_changed.connect(lambda k: QTimer.singleShot(0, lambda: switch_arm(k)))
+        return win
+
+    def switch_arm(n: int) -> None:
+        old = current[0]
+        if n == old.joint_count:
+            return
+        new = make_window(n)
+        new.resize(old.size())
+        new.move(old.pos())
+        new.show()
+        if old.close():
+            current[0] = new
+            log.info("机型切换：%d 轴 -> %d 轴", old.joint_count, n)
+        else:                           # 旧窗口拒绝关闭（例如正在记录）：放弃切换
+            new.ctrl.shutdown()
+            new.close()
+            old.revert_arm_selection()
+
+    w = make_window(joints)
+    current.append(w)
     if a.check:
         w.close()
         print("armhost check OK")
@@ -123,10 +156,10 @@ def main(argv: list[str] | None = None) -> int:
     baud = a.baud or cfg["serial"]["baudrate"]
     port = a.port or (cfg["serial"]["port"] if not (a.mock or a.sim or a.replay) else "")
     if a.mock:
-        w._switch(MockBackend(rate_hz=a.rate or cfg["mock"]["rate_hz"]))
+        w._switch(MockBackend(rate_hz=a.rate or cfg["mock"]["rate_hz"], joint_count=joints))
     elif a.sim:
         s = cfg["sim"]
-        w._switch(SimBackend(s["rate_hz"], s["realtime"], s["prefer_mujoco"]))
+        w._switch(SimBackend(s["rate_hz"], s["realtime"], s["prefer_mujoco"], joints=joints))
     elif port:
         w._switch(SerialBackend.open_port(port, baud))
     elif a.replay:

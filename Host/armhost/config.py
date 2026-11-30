@@ -15,6 +15,7 @@ DEFAULTS: dict = {
     "mock": {"rate_hz": 200},
     "sim": {"rate_hz": 200, "prefer_mujoco": True, "realtime": 1.0},
     "log": {"level": "INFO"},
+    "arm": {"joints": 7},          # 机型：6 或 7 轴，命令行 --joints 可覆盖
 }
 
 
@@ -42,4 +43,7 @@ def load(path: Path = SETTINGS_FILE) -> dict:
             if not isinstance(v, want):
                 raise ConfigError(f"{path.name}: [{sec}].{k} 应为 {want.__name__}，实际 {v!r}")
             cfg[sec][k] = v
+    from .robot_spec import MAX_JOINTS, MIN_JOINTS, valid_joint_count
+    if not valid_joint_count(cfg["arm"]["joints"]):
+        raise ConfigError(f"{path.name}: [arm].joints 应为 {MIN_JOINTS}..{MAX_JOINTS}，实际 {cfg['arm']['joints']!r}")
     return cfg

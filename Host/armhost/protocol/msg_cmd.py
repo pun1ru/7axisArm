@@ -15,6 +15,7 @@ from typing import ClassVar
 
 from .enums import (AckResult, EstopAction, ExchangeAction, HostIkAction, HostTargetAction, IkMethod,
                     MsgType, ParamType)
+from ..robot_spec import MAX_JOINTS, MIN_JOINTS
 from .msg_link import DecodeError, as_enum, need
 
 _VALUE_FMT = {ParamType.U8: "<B3x", ParamType.I8: "<b3x", ParamType.U16: "<H2x",
@@ -101,7 +102,7 @@ class Estop:
 class SetHostTarget:
     """0 joint u8 | 1 action u8 | 2 flags u16 | 4 target_deg f32
 
-    一帧只更新一个关节。SET_OPEN/SET_CLOSED 要求 joint in [0, 6]；
+    一帧只更新一个关节。SET_OPEN/SET_CLOSED 要求 joint in [0, MAX_JOINTS-1]，设备再按自己的关节数校验；
     STOP_ALL 忽略 joint 和 target_deg，让全部关节退出闭环。
     flags bit0 = 1 时 target_deg 为多圈角；0 为旧协议的 单圈绝对角。"""
     TYPE: ClassVar[int] = MsgType.SET_HOST_TARGET
@@ -113,7 +114,7 @@ class SetHostTarget:
 
     def encode(self) -> bytes:
         action = HostTargetAction(self.action)
-        if action != HostTargetAction.STOP_ALL and not 0 <= self.joint < 7:
+        if action != HostTargetAction.STOP_ALL and not 0 <= self.joint < MAX_JOINTS:
             raise ValueError(f"SET_HOST_TARGET joint {self.joint} out of range")
         if action != HostTargetAction.STOP_ALL and not math.isfinite(float(self.target_deg)):
             raise ValueError("SET_HOST_TARGET target_deg must be finite")
@@ -134,7 +135,7 @@ class SetIkTarget:
     """0 action u8 | 1 branch u8 | 2 psi_mode u8 | 3 ik_method u8
     4 x f32 | 8 y f32 | 12 z f32
     16 roll f32 | 20 pitch f32 | 24 yaw f32 | 28 psi_deg f32
-    32 cost_weight[7] f32 | 60 reserved u32，共 64 B
+    32 cost_weight[7] f32（六轴只用前 6 个，编码时其余槽位补 0，设备忽略）| 60 reserved u32，共 64 B
 
     SET：从 HOST 进入或更新 HOST_IK。branch = bit0 肩 / bit1 肘 / bit2 腕，
     置位表示对应 λ = -1。STOP：退出 HOST_IK 并让全部上位机闭环退出。
@@ -162,8 +163,8 @@ class SetIkTarget:
         action = HostIkAction(self.action)
         method = IkMethod(self.method)
         weights = tuple(float(v) for v in self.cost_weights)
-        if len(weights) != 7:
-            raise ValueError("SET_IK_TARGET cost_weights must contain 7 values")
+        if not MIN_JOINTS <= len(weights) <= MAX_JOINTS:
+            raise ValueError(f"SET_IK_TARGET cost_weights must contain {MIN_JOINTS}..{MAX_JOINTS} values")
         if action == HostIkAction.SET:
             if not 0 <= self.branch < 8:
                 raise ValueError(f"SET_IK_TARGET branch {self.branch} out of range")
@@ -176,7 +177,8 @@ class SetIkTarget:
                 raise ValueError("SET_IK_TARGET auto psi / numeric IK needs at least one positive cost weight")
         return self.S.pack(int(action), int(self.branch), int(bool(self.auto_psi)), int(method),
                            float(self.x), float(self.y), float(self.z), float(self.roll),
-                           float(self.pitch), float(self.yaw), float(self.psi_deg), *weights)
+                           float(self.pitch), float(self.yaw), float(self.psi_deg),
+                           *(weights + (0.0,) * (MAX_JOINTS - len(weights))))
 
     @classmethod
     def decode(cls, p: bytes) -> "SetIkTarget":

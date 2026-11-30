@@ -25,6 +25,7 @@ from ..protocol import (Ack, AckResult, ArmPosture, ArmRole, ArmState, CanBusSta
                         StatusFlag, SystemStatus, decode_frame, encode_frame)
 from ..protocol.enums import ExchangeAction, HostIkAction, HostTargetAction, ParamType, PostureFlag
 from ..protocol.params import BY_ID, W
+from ..robot_spec import SPEC7, SPECS
 
 try:
     from serial import SerialException
@@ -74,6 +75,10 @@ class SimDevice:
     def __init__(self, joint_count: int = 7, state_rate_hz: int = 200, status_rate_hz: int = 10,
                  faults: FaultConfig | None = None, motion: bool = True) -> None:
         self.n = joint_count
+        spec = SPECS.get(joint_count, SPEC7)       # 非 6 / 7 轴（只有测试会用）按七轴表循环取值
+        self._dh = [spec.dh[i % spec.joints] for i in range(joint_count)]
+        self._zero = [spec.zero[i % spec.joints] for i in range(joint_count)]
+        self._dir = [spec.direction[i % spec.joints] for i in range(joint_count)]
         self.state_rate_hz = state_rate_hz
         self.status_rate_hz = status_rate_hz
         self.faults = faults or FaultConfig()
@@ -126,8 +131,8 @@ class SimDevice:
         self.received: list = []               # 收到的消息（测试用）
         self.gain = {k: [0.0] * joint_count for k in range(0x0200, 0x0206)}
         self.limit = {
-            0x0102: [-90.0, -20.0, -175.0, -110.0, -175.0, -120.0, -175.0],
-            0x0103: [90.0, 175.0, 175.0, 110.0, 175.0, 70.0, 175.0],
+            0x0102: [spec.limit_min_deg[i % spec.joints] for i in range(joint_count)],
+            0x0103: [spec.limit_max_deg[i % spec.joints] for i in range(joint_count)],
         }
 
     # ------------------------------------------------------------ 线程
@@ -247,7 +252,7 @@ class SimDevice:
                 jf |= JointFlag.HOST_TARGET_VALID
             if self.arm_state in (ArmState.HOST, ArmState.HOST_IK) and self.host_closed_loop_mask & (1 << i):
                 jf |= JointFlag.HOST_CLOSED_LOOP
-            enc = (_ZERO[i % 7] + int(_DIR[i % 7] * j.q / 360.0 * 65536)) & 0xFFFF
+            enc = (self._zero[i] + int(self._dir[i] * j.q / 360.0 * 65536)) & 0xFFFF
             recs.append(JointRecord(round(j.q, 4), getattr(j, "_dq_total", 0.0), j.tau_fb, j.q,
                                     getattr(j, "_applied", 0.0), enc,
                                     MotorStatus.ENABLED if self.arm_state in (
@@ -258,7 +263,7 @@ class SimDevice:
         return JointState(self._tick_us(now), self.arm_state, self._flags(now), age, recs)
 
     def _posture_state(self, now: float) -> ArmPosture:
-        angles = [j.q + _DH[i][3] for i, j in enumerate(self.joints)]
+        angles = [j.q + self._dh[i][3] for i, j in enumerate(self.joints)]
         branch = ((1 if math.sin(math.radians(angles[1])) < 0 else 0) |
                   (2 if math.sin(math.radians(angles[3])) < 0 else 0) |
                   (4 if math.sin(math.radians(angles[5])) < 0 else 0))
@@ -277,7 +282,7 @@ class SimDevice:
         else:
             try:
                 from ..kinematics.dh import DHTable, DHRow, euler_zyx_deg, forward_tcp
-                table = DHTable([DHRow(*row) for row in _DH])
+                table = DHTable([DHRow(*row) for row in self._dh])
                 tf = forward_tcp(table, [j.q for j in self.joints])
                 pose = (float(tf[0, 3]), float(tf[1, 3]), float(tf[2, 3]), *euler_zyx_deg(tf[:3, :3]))
             except Exception:
@@ -451,6 +456,8 @@ class SimDevice:
                 return Ack(seq, m.TYPE, AckResult.OK, 0)
             if self.arm_state not in (ArmState.HOST, ArmState.HOST_IK):
                 return Ack(seq, m.TYPE, AckResult.BAD_PARAM, 0)
+            if int(m.method) == 0 and not SPECS.get(self.n, SPEC7).analytic_ik:
+                return Ack(seq, m.TYPE, AckResult.UNSUPPORTED, 0)   # 解析解只有七轴 S-R-S，其他机型只能数值解
             values = (m.x, m.y, m.z, m.roll, m.pitch, m.yaw, m.psi_deg)
             if not 0 <= m.branch < 8 or not all(math.isfinite(v) for v in values):
                 return Ack(seq, m.TYPE, AckResult.BAD_PARAM, 0)
@@ -562,7 +569,12 @@ class SimDevice:
 
     def _param(self, m, seq: int) -> ParamValue:
         d = BY_ID.get(m.param_id)
-        if d is None or m.index >= d.count:
+        count = 0 if d is None else d.count
+        if d is not None and 0x0100 <= m.param_id < 0x0400:
+            count = min(count, self.n)          # 按关节的参数：个数以本设备的关节数为准
+        elif d is not None and m.param_id == 0x0400:
+            count = min(count, self.n * 4)
+        if d is None or m.index >= count:
             return ParamValue(seq, m.param_id, m.index, ParamType.U32, AckResult.BAD_PARAM, 0, 0)
         store = self._param_store(m.param_id)
         if isinstance(m, ParamWrite):
@@ -582,9 +594,9 @@ class SimDevice:
         if pid == 0x0004:
             return [self.HOLD_MAX_MS]
         if pid == 0x0100:
-            return (_ZERO * 2)[: self.n]
+            return list(self._zero)
         if pid == 0x0101:
-            return (_DIR * 2)[: self.n]
+            return list(self._dir)
         if pid in self.limit:
             return self.limit[pid]
         if pid in self.gain:
@@ -592,7 +604,7 @@ class SimDevice:
         if pid == 0x0300:
             return [j.host_limit for j in self.joints]
         if pid == 0x0400:
-            return [v for row in _DH for v in row]
+            return [v for row in self._dh for v in row]
         return [0] * 32
 
 

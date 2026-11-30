@@ -14,6 +14,7 @@ from ..kinematics import (IkStatus, feasible_psi_intervals, make_srs_param, solv
                           transform_from_xyz_rpy)
 from ..model import branch_text
 from ..protocol.enums import ArmState, IkMethod, PostureFlag
+from ..robot_spec import spec_for
 from . import theme
 
 _PSI_RANGE = "ψ 可达区间（关节限位 + 非奇异）"
@@ -136,9 +137,11 @@ class ScaledSlider(QWidget):
 
 
 class IkPanel(QWidget):
-    def __init__(self, ctrl, parent=None) -> None:
+    def __init__(self, ctrl, joint_count: int = 7, parent=None) -> None:
         super().__init__(parent)
         self.ctrl = ctrl
+        self.joint_count = joint_count
+        self._spec = spec_for(joint_count)       # 机型：决定有没有解析解、权重个数
         self._connected = False
         self._supported = False
         self._future = None
@@ -212,10 +215,11 @@ class IkPanel(QWidget):
         self.psi_range_label.setWordWrap(True)
         grid.addWidget(self.psi_range_label, 0, 0, 1, 2)
         self.method_box = QComboBox()
-        self.method_box.addItem("解析解（S-R-S，ψ 可调）", int(IkMethod.ANALYTIC))
+        if self._spec.analytic_ik:               # 解析解只有七轴 S-R-S；六轴只给数值解
+            self.method_box.addItem("解析解（S-R-S，ψ 可调）", int(IkMethod.ANALYTIC))
         self.method_box.addItem("数值解（加权 DLS + 零空间）", int(IkMethod.NUMERIC))
         self.method_box.setToolTip(
-            "解析解：一次解出 7 个关节目标，臂角 ψ 手动给定或自动选择。\n"
+            "解析解：一次解出全部关节目标，臂角 ψ 手动给定或自动选择。\n"
             "数值解：先预计算完整关节轨迹，计算期间机械臂保持不动；完成后按轨迹执行。"
             "规划使用加权阻尼最小二乘、零空间和关节限位约束。\n"
             "数值解不受分支约束，ψ 滑条不起作用，关节权重表示该关节动多少的代价。")
@@ -250,8 +254,10 @@ class IkPanel(QWidget):
 
         self.weights_box = weights_box = QGroupBox("自动 ψ 代价权重（deg²）")
         weights_grid = QGridLayout(weights_box)
+        if not self._spec.analytic_ik:
+            weights_box.setTitle("关节权重 W（越大该关节动得越少）")
         self.weight_spins: list[QDoubleSpinBox] = []
-        for i in range(7):
+        for i in range(self.joint_count):
             spin = QDoubleSpinBox()
             spin.setRange(0.0, 100.0)
             spin.setDecimals(3)
@@ -280,8 +286,8 @@ class IkPanel(QWidget):
 
         note = QLabel("IK 只保持进入时的当前分支；改变分支需先退出 IK、让实际构型进入新分支后再进入。"
                       "x/y/z 是工具 TCP，坐标轴由当前 DH 与固定工具变换共同确定；"
-                      "位姿和 ψ 会一起送入 S-R-S 解析逆解，解出的 7 个关节目标投入闭环。"
-                      "自动 ψ 模式在当前分支的可行 ψ 中按 J0~J6 加权关节位移代价选择。"
+                      "位姿和 ψ 会一起送入 S-R-S 解析逆解，解出的关节目标投入闭环。"
+                      "自动 ψ 模式在当前分支的可行 ψ 中按各关节加权位移代价选择。"
                       "数值解会先计算整条关节轨迹，计算中机械臂保持不动，完成后自动执行。"
                       "修改滑条、ψ 或权重后不会自动发送；数值解点击“发送并计算”，"
                       "解析解点击“发送目标”后才更新设备目标。"
@@ -470,8 +476,8 @@ class IkPanel(QWidget):
                 return
             try:
                 mins, maxs = f.result()
-                if len(mins) != 7 or len(maxs) != 7:
-                    raise ValueError("关节数量不是 7")
+                if len(mins) != self.joint_count or len(maxs) != self.joint_count:
+                    raise ValueError(f"关节数量不是 {self.joint_count}")
                 limits = tuple((float(lo), float(hi)) for lo, hi in zip(mins, maxs))
             except Exception as exc:
                 fail(exc)
@@ -601,7 +607,7 @@ class IkPanel(QWidget):
                 }
                 reason = reasons.get(posture.plan_failure, "目标不可达或规划受阻") \
                     if posture.plan_detail_valid else "目标不可达或规划受阻"
-                limited = [f"J{i}" for i in range(7)
+                limited = [f"J{i}" for i in range(self.joint_count)
                            if posture.plan_detail_valid and posture.plan_limit_mask & (1 << i)]
                 if limited:
                     reason += "；受限关节 " + "/".join(limited)
@@ -777,8 +783,8 @@ class IkPanel(QWidget):
             self.psi_range_label.setText(
                 f"{_PSI_RANGE}：当前 DH 不满足 S-R-S 构型或大/小臂长度无效")
             return
-        if sample is None or len(sample.joints) != 7:
-            self.psi_range_label.setText(f"{_PSI_RANGE}：等待 7 轴关节数据")
+        if sample is None or len(sample.joints) != self.joint_count:
+            self.psi_range_label.setText(f"{_PSI_RANGE}：等待 {self.joint_count} 轴关节数据")
             return
 
         values = {k: widget.value() for k, widget in self.fields.items()}

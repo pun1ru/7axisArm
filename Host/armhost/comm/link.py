@@ -167,7 +167,8 @@ class ArmLink:
                       pitch: float, yaw: float, psi_deg: float, auto_psi: bool = False,
                       cost_weights: tuple[float, ...] | None = None,
                       method: IkMethod | int = IkMethod.ANALYTIC) -> Future:
-        weights = cost_weights if cost_weights is not None else (1.0,) * 7
+        n = self.device_info.joint_count if getattr(self, "device_info", None) else 7
+        weights = cost_weights if cost_weights is not None else (1.0,) * n
         return self._request(SetIkTarget(HostIkAction.SET, int(branch), float(x), float(y), float(z),
                                          float(roll), float(pitch), float(yaw), float(psi_deg),
                                          bool(auto_psi), tuple(weights), IkMethod(method)), retries=0)

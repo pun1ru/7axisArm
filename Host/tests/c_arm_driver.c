@@ -21,6 +21,9 @@
 #include "arm_jointctrl.h"
 #include "arm_kinematics.h"
 
+/* 测试配置固定为七轴（与 module_init 的 DH / 重力参数一致）；六轴由单独的用例覆盖 */
+#define TEST_JOINTS ARM_MAX_JOINTS
+
 static const float PI28[28] = {
     +0.00000f, +0.00000f, -0.00000f, +0.00000f,
     -0.00052f, +0.08218f, -0.00000f, +0.00000f,
@@ -33,17 +36,17 @@ static const float BETA12[12] = {
     -0.00052f, +0.1739178400f, -0.00375f, +0.00024f, +0.00040f, -0.029266f,
     +0.00053f, +0.00024f, +0.00137f, +0.00916f, -0.00116f, +0.00064f};
 
-static Motor_t g_motor[ARM_JOINT_COUNT];
+static Motor_t g_motor[TEST_JOINTS];
 static CanInstance_t g_can;
-static float g_sent[ARM_JOINT_COUNT];
-static float g_sent_position[ARM_JOINT_COUNT];
-static unsigned g_enable_count[ARM_JOINT_COUNT];
-static unsigned g_disable_count[ARM_JOINT_COUNT];
+static float g_sent[TEST_JOINTS];
+static float g_sent_position[TEST_JOINTS];
+static unsigned g_enable_count[TEST_JOINTS];
+static unsigned g_disable_count[TEST_JOINTS];
 static Arm_t g_arm;
 
 static void FakeSend(Motor_t *m)
 {
-    for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+    for (unsigned i = 0; i < TEST_JOINTS; ++i)
         if (m == &g_motor[i])
         {
             g_sent[i] = m->motorcmd.torque;
@@ -53,13 +56,13 @@ static void FakeSend(Motor_t *m)
 
 static void FakeEnable(Motor_t *m)
 {
-    for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+    for (unsigned i = 0; i < TEST_JOINTS; ++i)
         if (m == &g_motor[i]) g_enable_count[i]++;
 }
 
 static void FakeDisable(Motor_t *m)
 {
-    for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+    for (unsigned i = 0; i < TEST_JOINTS; ++i)
         if (m == &g_motor[i]) g_disable_count[i]++;
 }
 
@@ -68,7 +71,7 @@ int main(void)
     char cmd[16];
 
     memset(g_motor, 0, sizeof(g_motor));
-    for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+    for (unsigned i = 0; i < TEST_JOINTS; ++i)
     {
         g_motor[i].motorcmd.control_mode = MODE_TORQUE;
         g_motor[i].motorops.enable = FakeEnable;
@@ -86,7 +89,8 @@ int main(void)
             ArmConfig_t c;
             if (scanf("%d %d %d %d %f %f %f", &en, &ub, &sign, &mask, &kp, &pid_max, &total_max) != 7) return 2;
             memset(&c, 0, sizeof(c));
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+            c.param.joint_count = TEST_JOINTS;
+            for (unsigned i = 0; i < TEST_JOINTS; ++i)
             {
                 c.motor.joint[i] = &g_motor[i];
                 c.periph.can[i] = &g_can;
@@ -110,8 +114,11 @@ int main(void)
             c.param.gravity.pi = PI28;
             c.param.gravity.beta = BETA12;
             IkNumeric_DefaultParam(&c.param.ik.numeric);
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i) c.param.ik.weight[i] = 1.0f;
-            Arm_Init(&g_arm, &c);
+            for (unsigned i = 0; i < TEST_JOINTS; ++i) c.param.ik.weight[i] = 1.0f;
+            if (!Arm_Init(&g_arm, &c))
+            {
+                printf("init_fail\n");
+            }
         }
         else if (strcmp(cmd, "state") == 0)
         {
@@ -127,7 +134,7 @@ int main(void)
         }
         else if (strcmp(cmd, "q") == 0)
         {
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+            for (unsigned i = 0; i < TEST_JOINTS; ++i)
             {
                 float v;
                 if (scanf("%f", &v) != 1) return 2;
@@ -176,14 +183,14 @@ int main(void)
         {
             memset(g_sent, 0, sizeof(g_sent));
             Arm_Run(&g_arm);
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i) printf("%.9g ", g_sent[i]);
+            for (unsigned i = 0; i < TEST_JOINTS; ++i) printf("%.9g ", g_sent[i]);
             printf("| ");
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i) printf("%.9g ", g_arm.gravity.torque_cmd[i]);
+            for (unsigned i = 0; i < TEST_JOINTS; ++i) printf("%.9g ", g_arm.gravity.torque_cmd[i]);
             printf("| %d %d\n", g_arm.gravity.model_valid, g_arm.gravity.output_active);
         }
         else if (strcmp(cmd, "dump") == 0)
         {
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i) printf("%.9g ", g_arm.joint_ctrl[i].target_deg);
+            for (unsigned i = 0; i < TEST_JOINTS; ++i) printf("%.9g ", g_arm.joint_ctrl[i].target_deg);
             printf("\n");
         }
         else if (strcmp(cmd, "testdump") == 0)
@@ -219,7 +226,7 @@ int main(void)
         }
         else if (strcmp(cmd, "dumpcmd") == 0)
         {
-            for (unsigned i = 0; i < ARM_JOINT_COUNT; ++i)
+            for (unsigned i = 0; i < TEST_JOINTS; ++i)
             {
                 printf("%d %.9g %.9g %.9g\n", g_motor[i].motorcmd.control_mode,
                        g_arm.joint_ctrl[i].target_deg, g_sent[i],

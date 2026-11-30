@@ -202,12 +202,24 @@ class DHTable:
         return cls(rows, "ArmSim BigArm main.cpp", xyz, rpy, tool_xyz, tool_rpy)
 
 
-def default_dh() -> DHTable:
-    """旧固件默认 DH；保留给固件对照、重力拟合和显式恢复操作。"""
+def default_dh(joints: int | None = None) -> DHTable:
+    """旧固件默认 DH；保留给固件对照、重力拟合和显式恢复操作。
+
+    joints 不为 None 时只取前 joints 行（六轴界面用）；固件源码行数不够时退回内置副本，仍不够抛 ValueError。"""
     try:
-        return DHTable.from_firmware_source()
+        table = DHTable.from_firmware_source()
     except (OSError, ValueError):
-        return DHTable()
+        table = DHTable()
+    if joints is None or joints == table.n:
+        return table
+    if joints > table.n:
+        table = DHTable()
+    if joints < 1 or joints > table.n:
+        raise ValueError(f"DH 表只有 {table.n} 行，取不出 {joints} 行")
+    if joints < table.n:
+        table.rows = table.rows[:joints]
+        table.source += f"（前 {joints} 行）"
+    return table
 
 
 def current_dh() -> DHTable:

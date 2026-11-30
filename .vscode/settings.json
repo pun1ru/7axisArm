@@ -10,6 +10,7 @@
   "debug.hideSlowPreLaunchWarning": true,
   "debug.showInStatusBar": "never",
   "emberprobe.sampleFrequencyHz": 20,
-  "emberprobe.adapterSpeedKhz": 100,
+  "emberprobe.cmsisDapQuirk": "enable",
+  "emberprobe.adapterSpeedKhz": 1000,
   "emberprobe.samplingAdapterSpeedKhz": 100
 }

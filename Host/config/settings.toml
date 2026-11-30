@@ -10,6 +10,9 @@ scope_fps = 30        # 波形刷新上限
 view3d_fps = 30       # 三维刷新上限
 default_window_s = 10
 
+[arm]
+joints = 7          # 机型：7 或 6 轴（六轴参数是占位，待测）；命令行 --joints 优先
+
 [mock]
 rate_hz = 200         # 模拟设备上报频率
 

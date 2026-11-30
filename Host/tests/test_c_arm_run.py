@@ -34,7 +34,8 @@ DRIVER = ROOT / "tests" / "c_arm_driver.c"
 SRC = [FW / "Module" / "Arm" / n for n in ("arm.c", "arm_ik.c", "arm_jointctrl.c",
                                            "arm_kinematics.c", "arm_dynamics.c")] + [
     FW / "Algorithm" / "Kinematics" / "dh.c", FW / "Algorithm" / "Kinematics" / "ik_numeric.c",
-    FW / "Algorithm" / "Kinematics" / "ik_analytic.c", FW / "Algorithm" / "Control" / "PID" / "pid.c",
+    FW / "Algorithm" / "Kinematics" / "ik_srs7.c", FW / "Algorithm" / "Kinematics" / "ik_analytic.c",
+    FW / "Algorithm" / "Kinematics" / "ik_analytic6.c", FW / "Algorithm" / "Control" / "PID" / "pid.c",
     FW / "Algorithm" / "Math" / "algorism.c", STUB / "motor_stub.c", DRIVER]
 INC = [STUB, FW / "Module" / "Arm", FW / "Algorithm" / "Kinematics", FW / "Algorithm" / "Math",
        FW / "Algorithm" / "Control" / "PID", FW / "Drivers" / "Motor"]
@@ -54,7 +55,7 @@ def build(out: Path, output_flag: int = 1) -> bool:
         return False
     flags = " ".join(f'/I"{i}"' for i in INC)
     files = " ".join(f'"{s}"' for s in SRC)
-    bat = (f'call "{vc}" >nul && cl /nologo /O1 /W3 /std:c11 /D_CRT_SECURE_NO_WARNINGS /DARM_GRAVITY_OUTPUT={output_flag} '
+    bat = (f'call "{vc}" >nul && cl /nologo /O1 /W3 /utf-8 /std:c11 /D_CRT_SECURE_NO_WARNINGS /DARM_GRAVITY_OUTPUT={output_flag} '
            f'{flags} {files} /Fe:"{out}" /Fo:"{out.parent}\\\\"')
     r = subprocess.run(bat, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=out.parent)
     if r.returncode != 0:

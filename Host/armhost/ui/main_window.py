@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QLabel, QMainWindow, QMessageBox, QPushButton,
                                QSplitter, QTabWidget, QToolBar)
@@ -15,6 +15,7 @@ from ..kinematics import current_dh, default_dh
 from ..model import channel_stats, timing_stats
 from ..model.backend import MockBackend, ReplayBackend, SerialBackend
 from ..model.sim import SimBackend
+from ..robot_spec import SPECS, spec_for
 from . import theme
 from .gravity_panel import GravityFitPanel
 from .host_panel import HostPanel
@@ -40,19 +41,23 @@ BAUDS = (115200, 460800, 921600, 1000000, 2000000)
 
 
 class MonitorWindow(QMainWindow):
+    arm_changed = Signal(int)       # 用户在工具栏选了另一种机型；界面按关节数生成，由 app 重建窗口
+
     def __init__(self, ctrl: MonitorController | None = None, joint_count: int = 7,
                  config: dict | None = None) -> None:
         super().__init__()
         from ..config import DEFAULTS
         self.cfg = config or DEFAULTS
-        self.setWindowTitle("七轴机械臂上位机 — 监视")
+        self.joint_count = joint_count
+        self.spec = spec_for(joint_count)
+        digit = {6: "六", 7: "七"}.get(joint_count, str(joint_count))
+        self.setWindowTitle(f"{digit}轴机械臂上位机 — 监视")
         self._fit_to_screen(1500, 920)
         self.ctrl = ctrl or MonitorController(joint_count=joint_count)
         self._hex_last_ns = 0
-        self._dh_presets = {
-            DH_EMBEDDED: default_dh().copy(),
-            DH_BIGARM: current_dh().copy(),
-        }
+        self._dh_presets = {DH_EMBEDDED: default_dh(joint_count).copy()}
+        if joint_count == 7:            # BigArm 是七轴模型，六轴没有对应预设
+            self._dh_presets[DH_BIGARM] = current_dh().copy()
         self._pose_fk_dh = self._dh_presets[DH_EMBEDDED].copy()
         self._custom_dh = None
 
@@ -91,11 +96,21 @@ class MonitorWindow(QMainWindow):
         self.conn_btn.toggled.connect(self._on_connect)
         tb.addWidget(self.conn_btn)
         tb.addSeparator()
+        tb.addWidget(QLabel(" 机型 "))
+        self.arm_combo = QComboBox()
+        for n in sorted(SPECS, reverse=True):
+            self.arm_combo.addItem(SPECS[n].title, n)
+        self.arm_combo.setCurrentIndex(self.arm_combo.findData(joint_count))
+        self.arm_combo.setToolTip("选择六轴或七轴，界面按关节数重新生成；连接中不能切换")
+        self.arm_combo.currentIndexChanged.connect(self._on_arm_combo)
+        tb.addWidget(self.arm_combo)
+        tb.addSeparator()
         tb.addWidget(QLabel(" DH 表 "))
         self.dh_combo = QComboBox()
         self.dh_combo.setMinimumWidth(150)
         self.dh_combo.addItem("嵌入式 DH", DH_EMBEDDED)
-        self.dh_combo.addItem("BigArm DH", DH_BIGARM)
+        if DH_BIGARM in self._dh_presets:
+            self.dh_combo.addItem("BigArm DH", DH_BIGARM)
         self.dh_combo.setToolTip("切换三维位姿、关节位姿、工作空间和重力拟合使用的 DH 表")
         tb.addWidget(self.dh_combo)
         tb.addSeparator()
@@ -120,7 +135,7 @@ class MonitorWindow(QMainWindow):
                               fps=int(self.cfg["ui"]["view3d_fps"]),
                               read_device_limits=self.ctrl.read_limits)
         self.host = HostPanel(self.ctrl, joint_count)
-        self.ik = IkPanel(self.ctrl)
+        self.ik = IkPanel(self.ctrl, joint_count)
         self.exchange = ExchangePanel(self.ctrl)
         self.mujoco_tabs = QTabWidget()
         self.mujoco_tabs.addTab(scrollable(self.ik), "IK 闭环")
@@ -227,6 +242,18 @@ class MonitorWindow(QMainWindow):
             w, h = min(w, g.width()), min(h, g.height())
         self.resize(w, h)
 
+    # ================================================================ 机型
+    def _on_arm_combo(self, _index: int = 0) -> None:
+        n = self.arm_combo.currentData()
+        if n is not None and int(n) != self.joint_count:
+            self.arm_changed.emit(int(n))
+
+    def revert_arm_selection(self) -> None:
+        """切换被取消（旧窗口拒绝关闭）时，把下拉框放回当前机型。"""
+        self.arm_combo.blockSignals(True)
+        self.arm_combo.setCurrentIndex(self.arm_combo.findData(self.joint_count))
+        self.arm_combo.blockSignals(False)
+
     # ================================================================ 数据源
     def _on_src(self) -> None:
         """未连接时：只有选了"串口"，端口 / 波特率才可选。"""
@@ -261,12 +288,14 @@ class MonitorWindow(QMainWindow):
                 backend = SerialBackend.open_port(port, int(self.baud.currentData()))
             elif src == SRC_MOCK_NOISY:
                 backend = MockBackend(faults=FaultConfig(noise_prob=0.03, corrupt_prob=0.02, drop_prob=0.02,
-                                                         chunk_max=31))
+                                                         chunk_max=31), joint_count=self.joint_count)
             elif src == SRC_SIM:
                 s = self.cfg["sim"]
-                backend = SimBackend(s["rate_hz"], s["realtime"], s["prefer_mujoco"])
+                backend = SimBackend(s["rate_hz"], s["realtime"], s["prefer_mujoco"],
+                                     joints=self.joint_count)
             else:
-                backend = MockBackend(rate_hz=int(self.cfg["mock"]["rate_hz"]))
+                backend = MockBackend(rate_hz=int(self.cfg["mock"]["rate_hz"]),
+                                      joint_count=self.joint_count)
         except Exception as e:
             QMessageBox.warning(self, "连接失败", str(e))
             self.conn_btn.setChecked(False)
@@ -309,6 +338,7 @@ class MonitorWindow(QMainWindow):
         self.conn_btn.setChecked(backend is not None)
         self.conn_btn.setText("断开" if backend is not None else "连接")
         self.conn_btn.blockSignals(False)
+        self.arm_combo.setEnabled(backend is None)       # 连接中不能换机型
         can = backend is not None and backend.can_estop
         self.estop_btn.setEnabled(can)
         self.release_btn.setEnabled(can)
@@ -401,8 +431,8 @@ class MonitorWindow(QMainWindow):
                     self.record.set_replay_active(False)
                 if kind == "sim_error":
                     QMessageBox.warning(self, "仿真停止", f"仿真线程异常退出：\n{payload}\n\n可以重新连接再试。")
-                if kind == "device_info" and payload.joint_count != self.table.rowCount():
-                    self.events.append_lines([f"⚠ 设备关节数 {payload.joint_count} 与界面 {self.table.rowCount()} 不一致"])
+                if kind == "device_info" and payload.joint_count != self.joint_count:
+                    self.events.append_lines([f"⚠ 设备关节数 {payload.joint_count} 与界面 {self.joint_count} 不一致，请断开后在工具栏切换机型再连接"])
             self.statusBar().showMessage(evs[-1][1], 5000)
 
         if self.hex.enable.isChecked():

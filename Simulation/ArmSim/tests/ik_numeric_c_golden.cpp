@@ -40,7 +40,7 @@ static NumericIkParam ToSim(const IkNumericParam_t &p)
     s.damping = p.damping; s.orientation_length_m = p.orientation_length_m; s.nullspace_gain = p.nullspace_gain;
     s.max_step_deg = p.max_step_deg; s.max_pos_err_m = p.max_pos_err_m; s.max_rot_err_rad = p.max_rot_err_rad;
     s.weight_floor = p.weight_floor; s.converged_pos_m = p.converged_pos_m; s.converged_rot_rad = p.converged_rot_rad;
-    s.max_limit_passes = p.max_limit_passes; s.max_lead_deg = p.max_lead_deg;
+    s.max_limit_passes = p.max_limit_passes;
     return s;
 }
 
@@ -65,7 +65,7 @@ static void CompareStep(const DhTable &dh, const JointArray &q, const Mat4 &targ
     ToC(dh, cdh);
     ToC(target, ct);
     const NumericIkStep ss = SolveNumericIkStep(dh, q, target, ref, w, kMin, kMax, sp);
-    IkNumeric_Step(cdh, q.data(), ct, ref.data(), w.weight.data(), kMin.data(), kMax.data(), &cp, &cs);
+    IkNumeric_Step(cdh, 7, q.data(), ct, ref.data(), w.weight.data(), kMin.data(), kMax.data(), &cp, &cs);
 
     ++st.cases;
     if (ss.ok != cs.ok) { ++st.ok_diff; return; }
@@ -89,7 +89,7 @@ int main()
     const NumericIkParam sim_default;
     const NumericIkParam from_c = ToSim(base);
     CHECK(sim_default.damping == from_c.damping && sim_default.max_step_deg == from_c.max_step_deg &&
-              sim_default.nullspace_gain == from_c.nullspace_gain && sim_default.max_lead_deg == from_c.max_lead_deg &&
+              sim_default.nullspace_gain == from_c.nullspace_gain &&
               sim_default.max_limit_passes == from_c.max_limit_passes &&
               sim_default.converged_pos_m == from_c.converged_pos_m,
           "default param mismatch");
@@ -168,7 +168,7 @@ int main()
                 {
                     IkNumericStep_t s;
                     const float zero[7] = {0, 0, 0, 0, 0, 0, 0};
-                    IkNumeric_Step(cdh, qc.data(), ct, zero, w.weight.data(), kMin.data(), kMax.data(), &base, &s);
+                    IkNumeric_Step(cdh, 7, qc.data(), ct, zero, w.weight.data(), kMin.data(), kMax.data(), &base, &s);
                     if (s.converged) cyc_c = c;
                     for (int j = 0; j < 7; ++j) qc[j] += s.dq_deg[j];
                 }

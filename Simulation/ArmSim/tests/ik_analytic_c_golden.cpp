@@ -12,7 +12,7 @@
 #include "kinematics.h"
 
 extern "C" {
-#include "../../../Real/DIYcontroller/LibSE/Algorithm/Kinematics/ik_analytic.h"
+#include "../../../Real/DIYcontroller/LibSE/Algorithm/Kinematics/ik_srs7.h"
 }
 
 namespace {
@@ -37,7 +37,7 @@ DhParam ToReference(const DH_Param_t &row)
     return {row.alpha_deg, row.a_m, row.d_m, row.theta_offset_deg};
 }
 
-DhTable MakeReferenceTable(const DH_Param_t source[IK_ANALYTIC_JOINTS])
+DhTable MakeReferenceTable(const DH_Param_t source[IK_SRS7_JOINTS])
 {
     DhTable table{};
 
@@ -65,7 +65,7 @@ void CopyTarget(const Mat4 &source, float target[4][4])
 
 int main()
 {
-    DH_Param_t c_dh[IK_ANALYTIC_JOINTS] = {
+    DH_Param_t c_dh[IK_SRS7_JOINTS] = {
         {0.0f, 0.4105f, -0.0897f, -72.5122038f},
         {90.0f, 0.0f, 0.0f, -90.0f},
         {90.0f, 0.0f, 0.188f, -90.0f},
@@ -74,11 +74,11 @@ int main()
         {90.0f, 0.0f, 0.0f, -148.8585943f},
         {90.0f, 0.0f, 0.0f, 0.0f},
     };
-    IkAnalyticSrsParam_t c_srs;
+    IkSrs7Param_t c_srs;
     const DhTable reference_dh = MakeReferenceTable(c_dh);
     SrsParam reference_srs;
 
-    if (!IkAnalytic_MakeSrsParam(c_dh, &c_srs) ||
+    if (!IkSrs7_MakeSrsParam(c_dh, &c_srs) ||
         !MakeSrsParam(reference_dh, reference_srs)) {
         std::fprintf(stderr, "S-R-S parameter extraction failed\n");
         return 1;
@@ -111,17 +111,17 @@ int main()
         }
 
         float target_c[4][4];
-        float q_c[IK_ANALYTIC_JOINTS];
+        float q_c[IK_SRS7_JOINTS];
         float psi_c = 0.0f;
-        IkAnalyticBranch_t branch_c;
-        IkAnalyticResult_t solved_c;
+        IkSrs7Branch_t branch_c;
+        IkSrs7Result_t solved_c;
 
         CopyTarget(target, target_c);
         for (int i = 0; i < kJointCount; ++i) {
             q_c[i] = q[static_cast<size_t>(i)];
         }
-        if (!IkAnalytic_ComputeArmAngle(c_dh, &c_srs, q_c, &psi_c) ||
-            !IkAnalytic_ComputeBranch(c_dh, q_c, &branch_c)) {
+        if (!IkSrs7_ComputeArmAngle(c_dh, &c_srs, q_c, &psi_c) ||
+            !IkSrs7_ComputeBranch(c_dh, q_c, &branch_c)) {
             std::fprintf(stderr, "sample %d: C branch/psi failed\n", sample);
             return 2;
         }
@@ -135,8 +135,8 @@ int main()
 
         worst_psi_error =
             std::max(worst_psi_error, AngleDistance(psi_c, arm_angle.psi_deg));
-        IkAnalytic_Solve(&c_srs, target_c, &branch_c, psi_c, &solved_c);
-        if (solved_c.status != IK_ANALYTIC_OK) {
+        IkSrs7_Solve(&c_srs, target_c, &branch_c, psi_c, &solved_c);
+        if (solved_c.status != IK_SRS7_OK) {
             std::fprintf(stderr, "sample %d: solve status %d\n", sample,
                          static_cast<int>(solved_c.status));
             return 4;

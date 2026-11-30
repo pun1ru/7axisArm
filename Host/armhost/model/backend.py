@@ -227,8 +227,9 @@ class MockBackend(SerialBackend):
     name = "mock"
     is_hardware = False
 
-    def __init__(self, rate_hz: int = 200, faults: FaultConfig | None = None) -> None:
-        self.device = SimDevice(state_rate_hz=rate_hz, faults=faults)
+    def __init__(self, rate_hz: int = 200, faults: FaultConfig | None = None,
+                 joint_count: int = 7) -> None:
+        self.device = SimDevice(joint_count=joint_count, state_rate_hz=rate_hz, faults=faults)
         tr, _, self.factory = make_mock_transport(self.device)
         super().__init__(tr, label=f"模拟设备 {rate_hz} Hz")
 

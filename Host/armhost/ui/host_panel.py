@@ -1,4 +1,4 @@
-"""Host 控制面板：固件限位、单关节调试和 7 轴关节角闭环。"""
+"""Host 控制面板：固件限位、单关节调试和 6 / 7 轴关节角闭环（按关节数生成）。"""
 
 from __future__ import annotations
 
@@ -98,8 +98,8 @@ class HostPanel(QWidget):
         self.current_btn = QPushButton("载入当前角度")
         self.mode_btn = QPushButton("进入关节角闭环")
         self.mode_btn.setCheckable(True)
-        self.mode_btn.setToolTip("一次性载入当前 7 轴角度并全部投入闭环；单独拖动滑条也会直接闭环对应关节")
-        self.resend_btn = QPushButton("重发全部 7 轴")
+        self.mode_btn.setToolTip(f"一次性载入当前 {joint_count} 轴角度并全部投入闭环；单独拖动滑条也会直接闭环对应关节")
+        self.resend_btn = QPushButton(f"重发全部 {joint_count} 轴")
         self.stop_btn = QPushButton("全部退出闭环")
         self.read_btn.clicked.connect(self.request_limits)
         self.current_btn.clicked.connect(lambda: self.load_current(queue=self._mode_active))
@@ -248,7 +248,7 @@ class HostPanel(QWidget):
         if not self._mode_active:
             return
         self._queue_all_targets()
-        self._set_feedback("正在重发全部 7 轴闭环目标…")
+        self._set_feedback(f"正在重发全部 {self.joint_count} 轴闭环目标…")
 
     def _on_mode_toggled(self, checked: bool) -> None:
         if not checked:
@@ -279,7 +279,7 @@ class HostPanel(QWidget):
         self._mode_active = True
         self._set_mode_checked(True)
         self._queue_all_targets()
-        self._set_feedback("关节角闭环：正在载入当前角度并闭环全部 7 轴…")
+        self._set_feedback(f"关节角闭环：正在载入当前角度并闭环全部 {self.joint_count} 轴…")
         self._update_buttons()
 
     def _reject_mode(self, text: str) -> None:

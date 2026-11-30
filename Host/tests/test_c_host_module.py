@@ -85,7 +85,7 @@ class TestHostModuleSync(unittest.TestCase):
                           ("SET_OPEN", "SET_CLOSED", "STOP_ALL")], [0, 1, 2])
         self.assertEqual(7 * macro("HOST_JOINT_RECORD_SIZE") + macro("HOST_JOINT_STATE_HEAD_SIZE"), 208)
         self.assertLessEqual(219, 256)
-        self.assertIn("ARM_JOINT_COUNT", H)
+        self.assertIn("ARM_MAX_JOINTS", H)
 
     def test_crc_constants(self):
         self.assertEqual((macro("HOST_CRC8_POLY"), macro("HOST_CRC8_INIT")), (0x07, 0x00))

@@ -66,7 +66,7 @@ def build_driver(out: Path) -> bool:
         return False
     flags = " ".join(f'/I"{i}"' for i in incs)
     files = " ".join(f'"{s}"' for s in srcs)
-    bat = f'call "{vc}" >nul && cl /nologo /O2 /W3 {flags} {files} /Fe:"{out}" /Fo:"{out.parent}\\\\"'
+    bat = f'call "{vc}" >nul && cl /nologo /O2 /W3 /utf-8 {flags} {files} /Fe:"{out}" /Fo:"{out.parent}\\\\"'
     r = subprocess.run(bat, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        cwd=out.parent)
     if r.returncode != 0:
