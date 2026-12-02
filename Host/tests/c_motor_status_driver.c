@@ -20,6 +20,17 @@ int CAN_BindRx(CanInstance_t *instance, uint16_t id,
     return pdPASS;
 }
 
+int CAN_BindRxExtended(CanInstance_t *instance, uint32_t id, uint32_t id_mask,
+                       CanRxExtendedHandler_t handler, void *context)
+{
+    (void)instance;
+    (void)id;
+    (void)id_mask;
+    (void)handler;
+    (void)context;
+    return pdPASS;
+}
+
 int main(void)
 {
     char command[16];
