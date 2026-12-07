@@ -264,9 +264,12 @@ class SimDevice:
 
     def _posture_state(self, now: float) -> ArmPosture:
         angles = [j.q + self._dh[i][3] for i, j in enumerate(self.joints)]
-        branch = ((1 if math.sin(math.radians(angles[1])) < 0 else 0) |
-                  (2 if math.sin(math.radians(angles[3])) < 0 else 0) |
-                  (4 if math.sin(math.radians(angles[5])) < 0 else 0))
+        if self.n >= 6:
+            branch = ((1 if math.sin(math.radians(angles[1])) < 0 else 0) |
+                      (2 if math.sin(math.radians(angles[3])) < 0 else 0) |
+                      (4 if math.sin(math.radians(angles[5])) < 0 else 0))
+        else:
+            branch = 0xFF
         flags = PostureFlag.VALID
         if self.arm_state == ArmState.HOST_IK:
             flags |= PostureFlag.IK_ACTIVE

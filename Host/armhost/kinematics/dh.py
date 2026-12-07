@@ -220,6 +220,10 @@ def default_dh(joints: int | None = None) -> DHTable:
     """旧固件默认 DH；保留给固件对照、重力拟合和显式恢复操作。
 
     joints 不为 None 时只取前 joints 行（六轴界面用）；固件源码行数不够时退回内置副本，仍不够抛 ValueError。"""
+    if joints == 3:                 # 兑换站：DH 与 TCP 取自 robot_spec，不读臂固件
+        from ..robot_spec import SPEC3, TOOL3_RPY_DEG, TOOL3_XYZ_M
+        return DHTable([DHRow(*r) for r in SPEC3.dh], "兑换站",
+                       tool_xyz_m=TOOL3_XYZ_M, tool_rpy_deg=TOOL3_RPY_DEG)
     try:
         table = DHTable.from_firmware_source()
     except (OSError, ValueError):

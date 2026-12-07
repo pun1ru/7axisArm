@@ -512,16 +512,22 @@ class TestMonitorWindow(unittest.TestCase):
         s._update_crosshair()
         ro = s.readouts["angle"]
         self.assertTrue(ro.isVisible())
-        html = ro.textItem.toHtml()
-        self.assertIn("1799.0000", html)   # J0 角度
-        self.assertIn("1805.0000", html)   # J6 角度
+        text = ro.text()
+        self.assertIn("1799.0000", text)   # J0 角度
+        self.assertIn("1805.0000", text)   # J6 角度
         self.assertTrue(s.vlines["torque"].isVisible())
         self.assertAlmostEqual(s.vlines["angle"].value(), -1.0, places=6)
         # 力矩图只列力矩曲线
-        self.assertNotIn("角度", s.readouts["torque"].textItem.toHtml().replace("角度 (deg)", ""))
+        self.assertNotIn("角度", s.readouts["torque"].text().replace("角度 (deg)", ""))
         # 关掉十字光标
         s.cross_btn.setChecked(False)
         self.assertFalse(ro.isVisible())
+
+    def test_scope_uses_stable_antialias_safe_pen_width(self):
+        """Windows Qt 6.8 的 1 px 复合路径绘制会偶发原生崩溃，波形保持 >=2 px。"""
+        s = self.w.scope
+        for curve in (*s.curves.values(), *s.pose_curves.values()):
+            self.assertGreaterEqual(curve.opts["pen"].widthF(), 2.0)
 
     def test_solo_plot(self):
         s = self.w.scope
@@ -563,8 +569,8 @@ class TestMonitorWindow(unittest.TestCase):
                     self.assertGreater(len(x), 0)
         s._mouse_x = -1.0
         s._update_crosshair()
-        self.assertIn("实际", s.readouts["position"].textItem.toHtml())
-        self.assertIn("目标", s.readouts["attitude"].textItem.toHtml())
+        self.assertIn("实际", s.readouts["position"].text())
+        self.assertIn("目标", s.readouts["attitude"].text())
 
     def test_refresh_cost(self):
         """一次刷新（全部 47 条曲线、60 s @ 500 Hz 缓存）的耗时，保证不拖慢 GUI"""

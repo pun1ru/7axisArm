@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pyqtgraph as pg
 from pyqtgraph.graphicsItems.PlotCurveItem import PlotCurveItem as _PlotCurveItem
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget)
@@ -21,6 +21,10 @@ from ..kinematics import DHTable, forward_poses_deg
 from ..model import GROUP_TITLE, GROUPS, QKEYS, QUANTITIES, TIME_HOST, TIME_MCU, BufferView, SampleBuffer
 from . import theme
 from .layout_util import hscrollable
+
+# Windows Qt 6.8 绘制超长复合曲线路径时可能发生原生 access violation。
+# 分段路径配合 >=2 px 笔宽可绕开该路径，且不改变实时数据的语义。
+pg.setConfigOption("segmentedLineMode", "on")
 
 WINDOWS_S = (2, 5, 10, 20, 30, 60)
 DASHED = {"target_deg", "torque_cmd_nm"}
@@ -53,15 +57,19 @@ def set_curve_data(curve, x, y) -> None:
     不再用 skipFiniteCheck：NaN/Inf 进入 QPainterPath 可能造成原生崩溃，
     而 Python 的 try/except 抓不到这类崩溃。
     """
-    x = np.asarray(x, dtype=np.float64)
-    y = np.asarray(y, dtype=np.float64)
+    x = np.ascontiguousarray(np.asarray(x, dtype=np.float64).reshape(-1))
+    y = np.ascontiguousarray(np.asarray(y, dtype=np.float64).reshape(-1))
     if x.shape != y.shape:
         curve.setData([], [])
         return
     ok = np.isfinite(x) & np.isfinite(y)
     if not ok.all():
-        x, y = x[ok], y[ok]
-    curve.setData(x, y)
+        x = np.ascontiguousarray(x[ok])
+        y = np.ascontiguousarray(y[ok])
+    if x.size == 0:
+        curve.setData([], [])
+    else:
+        curve.setData(x, y, skipFiniteCheck=True)
 
 
 def decimate_minmax(x: np.ndarray, ys: np.ndarray, bins: int) -> tuple[np.ndarray, np.ndarray]:
@@ -234,7 +242,7 @@ class ScopeWidget(QWidget):
         self.plots: dict[str, pg.PlotItem] = {}
         self.legends: dict[str, pg.LegendItem] = {}
         self.vlines: dict[str, pg.InfiniteLine] = {}
-        self.readouts: dict[str, pg.TextItem] = {}
+        self.readouts: dict[str, QLabel] = {}
         self.solo: str | None = None
         first = None
         for r, g in enumerate(GROUPS):
@@ -252,10 +260,15 @@ class ScopeWidget(QWidget):
             vl.setVisible(False)
             p.addItem(vl, ignoreBounds=True)
             self.vlines[g] = vl
-            ro = pg.TextItem(anchor=(0, 0), fill=pg.mkBrush(21, 23, 27, 225), border=pg.mkPen(theme.BORDER))
-            ro.setZValue(1000)
-            ro.setVisible(False)
-            p.addItem(ro, ignoreBounds=True)
+            ro = QLabel(self.glw.viewport())
+            ro.setTextFormat(Qt.PlainText)
+            ro.setWordWrap(False)
+            ro.setStyleSheet(
+                f"background:rgba(21,23,27,225); color:{theme.TEXT}; "
+                f"border:1px solid {theme.BORDER}; padding:4px; "
+                "font-family:Consolas,monospace; font-size:8pt;"
+            )
+            ro.hide()
             self.readouts[g] = ro
             if first is None:
                 first = p
@@ -313,14 +326,14 @@ class ScopeWidget(QWidget):
     # ------------------------------------------------------------------ 外观
     def _pen(self, j: int, key: str):
         return pg.mkPen(self.selector.colors[j] if hasattr(self, "selector") else theme.JOINT_COLORS[j % 7],
-                        width=1, style=Qt.DashLine if key in DASHED else Qt.SolidLine)
+                        width=2, style=Qt.DashLine if key in DASHED else Qt.SolidLine)
 
     @staticmethod
     def _pose_pen(source: str, axis: str, color_index: int):
         color = QColor(theme.JOINT_COLORS[color_index % len(theme.JOINT_COLORS)])
         if source == "target":
             color.setAlpha(210)
-        return pg.mkPen(color, width=1, style=Qt.DashLine if source == "target" else Qt.SolidLine)
+        return pg.mkPen(color, width=2, style=Qt.DashLine if source == "target" else Qt.SolidLine)
 
     def set_table(self, table: DHTable) -> None:
         """位姿曲线与三维视图使用同一份 DH/TCP；切换 DH 后历史波形按新模型重算。"""
@@ -419,8 +432,11 @@ class ScopeWidget(QWidget):
                 self.vlines[g].setVisible(False)
                 self.readouts[g].setVisible(False)
             return
-        i = int(np.clip(np.searchsorted(x_raw, x), 1, len(x_raw) - 1))
-        i = i - 1 if abs(x_raw[i - 1] - x) <= abs(x_raw[i] - x) else i
+        if len(x_raw) == 1:
+            i = 0
+        else:
+            i = int(np.clip(np.searchsorted(x_raw, x), 1, len(x_raw) - 1))
+            i = i - 1 if abs(x_raw[i - 1] - x) <= abs(x_raw[i] - x) else i
         xi = float(x_raw[i])
         outside = x < x_raw[0] or x > x_raw[-1]
         qmap = {q.key: q for q in QUANTITIES}
@@ -439,39 +455,35 @@ class ScopeWidget(QWidget):
                 ro.setVisible(False)
                 continue
             vl.setPos(xi)
-            rows = [f"<span style='color:{theme.MUTED}'>t = {xi:+.4f} s{'（超出数据）' if outside else ''}</span>"]
+            rows = [f"t = {xi:+.4f} s{'（超出数据）' if outside else ''}"]
             for j, k in sel:
                 q = qmap[k]
                 if q.group != g:
                     continue
-                c = self.selector.colors[j].name()
                 val = float(v.data[i, j, QKEYS.index(k)])
-                rows.append(f"<span style='color:{c}'>J{j} {q.label}</span>&nbsp;"
-                            f"<span style='color:{theme.TEXT}'>{val:+.4f} {q.unit}</span>")
+                rows.append(f"J{j} {q.label}: {val:+.4f} {q.unit}")
             if g == "position" and pose_at is not None:
                 pa, pt, _ea, _et = pose_at
-                rows.append("<span style='color:" + theme.JOINT_COLORS[0] +
-                            "'>实际</span>&nbsp;X " + f"{pa[0]:+.4f}  Y {pa[1]:+.4f}  "
-                            f"Z {pa[2]:+.4f} m")
-                rows.append("<span style='color:" + theme.JOINT_COLORS[0] +
-                            "'>目标</span>&nbsp;X " + f"{pt[0]:+.4f}  Y {pt[1]:+.4f}  "
-                            f"Z {pt[2]:+.4f} m")
+                rows.append(f"实际: X {pa[0]:+.4f}  Y {pa[1]:+.4f}  Z {pa[2]:+.4f} m")
+                rows.append(f"目标: X {pt[0]:+.4f}  Y {pt[1]:+.4f}  Z {pt[2]:+.4f} m")
             if g == "attitude" and pose_at is not None:
                 _pa, _pt, ea, et = pose_at
-                rows.append("<span style='color:" + theme.JOINT_COLORS[1] +
-                            "'>实际</span>&nbsp;R " + f"{ea[0]:+.2f}  P {ea[1]:+.2f}  "
-                            f"Y {ea[2]:+.2f}°")
-                rows.append("<span style='color:" + theme.JOINT_COLORS[1] +
-                            "'>目标</span>&nbsp;R " + f"{et[0]:+.2f}  P {et[1]:+.2f}  "
-                            f"Y {et[2]:+.2f}°")
-            ro.setHtml("<div style='font-size:8pt; font-family:Consolas,monospace'>"
-                       + "<br>".join(rows) + "</div>")
+                rows.append(f"实际: R {ea[0]:+.2f}  P {ea[1]:+.2f}  Y {ea[2]:+.2f}°")
+                rows.append(f"目标: R {et[0]:+.2f}  P {et[1]:+.2f}  Y {et[2]:+.2f}°")
+            ro.setText("\n".join(rows))
+            ro.adjustSize()
             vb = self.plots[g].getViewBox()
             (x0, x1), (y0, y1) = vb.viewRange()
             right_half = xi > (x0 + x1) / 2
-            ro.setAnchor((1, 0) if right_half else (0, 0))     # 靠右时文字放在竖线左边，不出界
-            ro.setPos(xi, y1)
-            ro.setVisible(True)
+            scene_pos = vb.mapViewToScene(QPointF(xi, y1))
+            view_pos = self.glw.mapFromScene(scene_pos)
+            vp = self.glw.viewport()
+            x_pos = view_pos.x() - ro.width() - 5 if right_half else view_pos.x() + 5
+            x_pos = max(4, min(x_pos, vp.width() - ro.width() - 4))
+            y_pos = max(4, min(view_pos.y() + 5, vp.height() - ro.height() - 4))
+            ro.move(x_pos, y_pos)
+            ro.show()
+            ro.raise_()
 
     def _apply_selection(self) -> None:
         sel = set(self.selector.selected())

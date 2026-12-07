@@ -84,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--replay", help="启动后回放 CSV")
     ap.add_argument("--baud", type=int, default=None)
     ap.add_argument("--rate", type=int, default=None, help="模拟设备上报频率 Hz")
-    ap.add_argument("--joints", type=int, choices=(6, 7), default=None,
+    ap.add_argument("--joints", type=int, choices=(3, 6, 7), default=None,
                     help="机型关节数，默认读 config/settings.toml 的 [arm].joints")
     ap.add_argument("--log", default=None)
     ap.add_argument("--check", action="store_true", help="只检查依赖与界面能否构造，然后退出（给启动脚本自检用）")

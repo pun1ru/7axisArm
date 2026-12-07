@@ -15,7 +15,7 @@ DEFAULTS: dict = {
     "mock": {"rate_hz": 200},
     "sim": {"rate_hz": 200, "prefer_mujoco": True, "realtime": 1.0},
     "log": {"level": "INFO"},
-    "arm": {"joints": 7},          # 机型：6 或 7 轴，命令行 --joints 可覆盖
+    "arm": {"joints": 7},          # 机型：3（兑换站）/ 6 / 7 轴，命令行 --joints 可覆盖
 }
 
 

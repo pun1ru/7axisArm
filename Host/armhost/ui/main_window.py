@@ -102,7 +102,7 @@ class MonitorWindow(QMainWindow):
         for n in sorted(SPECS, reverse=True):
             self.arm_combo.addItem(SPECS[n].title, n)
         self.arm_combo.setCurrentIndex(self.arm_combo.findData(joint_count))
-        self.arm_combo.setToolTip("选择六轴或七轴，界面按关节数重新生成；连接中不能切换")
+        self.arm_combo.setToolTip("选择三轴（兑换站）/ 六轴 / 七轴，界面按关节数重新生成；连接中不能切换")
         self.arm_combo.currentIndexChanged.connect(self._on_arm_combo)
         tb.addWidget(self.arm_combo)
         tb.addSeparator()
@@ -210,6 +210,7 @@ class MonitorWindow(QMainWindow):
         self.sb_err = QLabel()
         for w in (self.sb_conn, self.sb_rate, self.sb_time, self.sb_err):
             w.setObjectName("value")
+            w.setTextFormat(Qt.PlainText)
             self.statusBar().addPermanentWidget(w)
 
         # ---------------------------------------------------------- 定时器（批量刷新，与数据到达解耦）
@@ -421,7 +422,8 @@ class MonitorWindow(QMainWindow):
         state = st.get("state", "—")
         alive = st.get("link_alive", False)
         color = theme.OK if alive else theme.ERR if state != "closed" else theme.MUTED
-        self.sb_conn.setText(f"<span style='color:{color}'>●</span> {st.get('backend', '—')} {st.get('port', '')} {state}")
+        self.sb_conn.setStyleSheet(f"color:{color}")
+        self.sb_conn.setText(f"● {st.get('backend', '—')} {st.get('port', '')} {state}")
         self.sb_rate.setText(f"  MCU {timing.mcu_rate_hz:5.0f} Hz | 接收 {timing.host_rate_hz:5.0f} Hz  ")
         if s is not None:
             self.sb_time.setText(f"  MCU t={s.mcu_time_us / 1e6:10.3f}s  上位机 t={s.host_time_ns / 1e9:10.3f}s  ")
