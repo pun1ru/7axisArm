@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 820" width="1000" height="820" font-family="sans-serif" font-size="13">
+<rect width="100%" height="100%" fill="#fff"/>
+<defs><marker id="mx" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#d33"/></marker><marker id="my" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2a2"/></marker><marker id="mz" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#37c"/></marker></defs>
+<text x="20" y="28" font-size="17" font-weight="bold">engineer26orangemaster 六轴 改进DH · θ=0 零位（XZ 侧视）</text>
+<text x="20" y="48" fill="#555">红=x 绿=y 蓝=z；y 轴方向：⊗ 垂直屏幕向内，⊙ 垂直屏幕向外；{2}、{5}、{6} 为看清而错开画，实际原点与 {1}、{4} 重合</text>
+<line x1="130" y1="240" x2="650" y2="240" stroke="#ddd"/><line x1="170" y1="130" x2="170" y2="660" stroke="#ddd"/>
+<line x1="170.0" y1="240.0" x2="476.0" y2="240.0" stroke="#9ab" stroke-width="8" stroke-linecap="round"/>
+<line x1="476.0" y1="240.0" x2="493.0" y2="240.0" stroke="#e9a" stroke-width="8" stroke-linecap="round"/>
+<line x1="493.0" y1="240.0" x2="493.0" y2="551.9075" stroke="#e9a" stroke-width="8" stroke-linecap="round"/>
+<text x="260" y="226" fill="#357">大臂 A2=360（J2→J3）</text>
+<text x="509.0" y="401.5" fill="#a35">A3=20（x 向）</text><text x="509.0" y="419.5" fill="#a35">+ D4=366.95（沿 -z0 向下）</text>
+<line x1="170.0" y1="240.0" x2="230.0" y2="240.0" stroke="#d33" stroke-width="2.2" marker-end="url(#mx)"/>
+<text x="236.0" y="234.0" fill="#d33">x1</text>
+<text x="182.0" y="254.0" fill="#2a2" font-size="14">⊗y1</text>
+<line x1="170.0" y1="240.0" x2="170.0" y2="180.0" stroke="#37c" stroke-width="2.2" marker-end="url(#mz)"/>
+<text x="176.0" y="175.0" fill="#37c">z1</text>
+<circle cx="170.0" cy="240.0" r="4" fill="#000"/>
+<text x="140.0" y="226.0" font-weight="bold" font-size="15">{1}</text>
+<line x1="60.0" y1="240.0" x2="120.0" y2="240.0" stroke="#d33" stroke-width="2.2" marker-end="url(#mx)"/>
+<text x="126.0" y="234.0" fill="#d33">x2</text>
+<line x1="60.0" y1="240.0" x2="60.0" y2="300.0" stroke="#2a2" stroke-width="2.2" marker-end="url(#my)"/>
+<text x="66.0" y="314.0" fill="#2a2">y2</text>
+<text x="26.0" y="254.0" fill="#37c" font-size="14">⊗z2</text>
+<circle cx="60.0" cy="240.0" r="4" fill="#000"/>
+<text x="30.0" y="226.0" font-weight="bold" font-size="15">{2}</text>
+<line x1="476.0" y1="240.0" x2="536.0" y2="240.0" stroke="#d33" stroke-width="2.2" marker-end="url(#mx)"/>
+<text x="542.0" y="234.0" fill="#d33">x3</text>
+<line x1="476.0" y1="240.0" x2="476.0" y2="300.0" stroke="#2a2" stroke-width="2.2" marker-end="url(#my)"/>
+<text x="482.0" y="314.0" fill="#2a2">y3</text>
+<text x="442.0" y="254.0" fill="#37c" font-size="14">⊗z3</text>
+<circle cx="476.0" cy="240.0" r="4" fill="#000"/>
+<text x="486.0" y="220.0" font-weight="bold" font-size="15">{3}</text>
+<line x1="493.0" y1="551.9075" x2="553.0" y2="551.9075" stroke="#d33" stroke-width="2.2" marker-end="url(#mx)"/>
+<text x="559.0" y="545.9075" fill="#d33">x4</text>
+<text x="505.0" y="565.9075" fill="#2a2" font-size="14">⊙y4</text>
+<line x1="493.0" y1="551.9075" x2="493.0" y2="611.9075" stroke="#37c" stroke-width="2.2" marker-end="url(#mz)"/>
+<text x="499.0" y="625.9075" fill="#37c">z4</text>
+<circle cx="493.0" cy="551.9075" r="4" fill="#000"/>
+<text x="459.0" y="515.9075" font-weight="bold" font-size="15">{4}</text>
+<line x1="633.0" y1="551.9075" x2="693.0" y2="551.9075" stroke="#d33" stroke-width="2.2" marker-end="url(#mx)"/>
+<text x="699.0" y="545.9075" fill="#d33">x5</text>
+<line x1="633.0" y1="551.9075" x2="633.0" y2="611.9075" stroke="#2a2" stroke-width="2.2" marker-end="url(#my)"/>
+<text x="639.0" y="625.9075" fill="#2a2">y5</text>
+<text x="599.0" y="565.9075" fill="#37c" font-size="14">⊗z5</text>
+<circle cx="633.0" cy="551.9075" r="4" fill="#000"/>
+<text x="599.0" y="515.9075" font-weight="bold" font-size="15">{5}</text>
+<line x1="773.0" y1="551.9075" x2="833.0" y2="551.9075" stroke="#d33" stroke-width="2.2" marker-end="url(#mx)"/>
+<text x="839.0" y="545.9075" fill="#d33">x6</text>
+<text x="785.0" y="565.9075" fill="#2a2" font-size="14">⊙y6</text>
+<line x1="773.0" y1="551.9075" x2="773.0" y2="611.9075" stroke="#37c" stroke-width="2.2" marker-end="url(#mz)"/>
+<text x="779.0" y="625.9075" fill="#37c">z6</text>
+<circle cx="773.0" cy="551.9075" r="4" fill="#000"/>
+<text x="739.0" y="515.9075" font-weight="bold" font-size="15">{6}</text>
+<line x1="60.0" y1="240.0" x2="170.0" y2="240.0" stroke="#aaa" stroke-dasharray="4 4"/>
+<line x1="633.0" y1="551.9075" x2="493.0" y2="551.9075" stroke="#aaa" stroke-dasharray="4 4"/>
+<line x1="773.0" y1="551.9075" x2="493.0" y2="551.9075" stroke="#aaa" stroke-dasharray="4 4"/>
+<text x="640" y="68" font-weight="bold">DH 表（改进 DH，mm）</text>
+<text x="640" y="90" font-weight="bold">i</text>
+<text x="702" y="90" font-weight="bold">α(i-1)</text>
+<text x="764" y="90" font-weight="bold">a(i-1)</text>
+<text x="826" y="90" font-weight="bold">d_i</text>
+<text x="888" y="90" font-weight="bold">θ_i</text>
+<text x="640" y="112">1</text>
+<text x="702" y="112">0°</text>
+<text x="764" y="112">0</text>
+<text x="826" y="112">0</text>
+<text x="888" y="112">θ1</text>
+<text x="640" y="134">2</text>
+<text x="702" y="134">-90°</text>
+<text x="764" y="134">0</text>
+<text x="826" y="134">0</text>
+<text x="888" y="134">θ2</text>
+<text x="640" y="156">3</text>
+<text x="702" y="156">0°</text>
+<text x="764" y="156">360</text>
+<text x="826" y="156">0</text>
+<text x="888" y="156">θ3</text>
+<text x="640" y="178">4</text>
+<text x="702" y="178">-90°</text>
+<text x="764" y="178">20</text>
+<text x="826" y="178">366.95</text>
+<text x="888" y="178">θ4</text>
+<text x="640" y="200">5</text>
+<text x="702" y="200">90°</text>
+<text x="764" y="200">0</text>
+<text x="826" y="200">0</text>
+<text x="888" y="200">θ5</text>
+<text x="640" y="222">6</text>
+<text x="702" y="222">-90°</text>
+<text x="764" y="222">0</text>
+<text x="826" y="222">0</text>
+<text x="888" y="222">θ6</text>
+<line x1="635" y1="96" x2="960" y2="96" stroke="#999"/>
+<text x="20" y="680" fill="#333">θ=0 时各系原点：{1}{2}=(0,0,0)；{3}=(360,0,0)；{4}{5}{6}=(380,0,-366.95)，即腕心，无 TCP 偏移</text>
+<text x="20" y="704" fill="#333">读法：θi=0 ⇔ x(i-1) 与 xi 平行同向。{1}→{2}：J2 轴 z2=+y0（垂直屏幕）；{3} 与 {2} 同向，J2、J3 平行</text>
+<text x="20" y="728" fill="#333">{4}：z4=-z0（沿小臂向下），J4 轴沿小臂；{5}：z5=+y0；{6}：z6=-z0，J5 轴垂直屏幕，J4、J6 共线（θ=0 时）</text>
+<text x="20" y="752" fill="#333">注意：这是工程里 DH 宏对应的坐标系推导；error2=162°、error3=-90° 的偏置作用位置尚未确认。</text>
+</svg>

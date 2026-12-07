@@ -108,6 +108,7 @@ class SerialTransport:
         self._txq: queue.Queue[bytes] = queue.Queue(self.config.tx_queue_size)
         self._stop = threading.Event()
         self._connected = threading.Event()
+        self._reopen_req = threading.Event()    # 请求读线程关掉当前端口并重连；端口只由读线程关闭
         self._reader: threading.Thread | None = None
         self._writer: threading.Thread | None = None
         self._state = LinkState.CLOSED
@@ -167,15 +168,17 @@ class SerialTransport:
 
     def close(self, timeout: float = 1.0) -> None:
         self._stop.set()
-        self._close_port()
+        self._connected.clear()
         for t in (self._reader, self._writer):
             if t and t.is_alive() and t is not threading.current_thread():
                 t.join(timeout)
+        self._close_port()          # 先等读写线程退出再关端口，避免关闭时它们还在重叠 I/O 里
         self._drain_txq()
         self._set_state(LinkState.CLOSED)
 
     def reopen(self) -> None:
-        self._close_port()          # 读线程会发现并按新配置重连
+        self._connected.clear()
+        self._reopen_req.set()      # 读线程会关闭端口并按新配置重连
 
     def wait_connected(self, timeout: float) -> bool:
         return self._connected.wait(timeout)
@@ -230,7 +233,9 @@ class SerialTransport:
             self.stats.add(tx_dropped=n)
 
     def _fail(self, reason: str) -> None:
-        self._close_port()
+        # 读、写线程都会调用这里；不在此处关端口，交给读线程，避免跨线程 close 踩内存
+        self._connected.clear()
+        self._reopen_req.set()
         self._drain_txq()
         if not self._stop.is_set():
             self._set_state(LinkState.RECONNECTING, reason)
@@ -238,6 +243,9 @@ class SerialTransport:
     def _read_loop(self) -> None:
         attempt = 0
         while not self._stop.is_set():
+            if self._reopen_req.is_set():
+                self._reopen_req.clear()
+                self._close_port()
             port = self._port
             if port is None:
                 if attempt and not self.config.auto_reconnect:

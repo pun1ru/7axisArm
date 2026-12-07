@@ -109,7 +109,7 @@ class TestFirmwareGravity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.exe = Path(cls.tmp.name) / ("gdrv.exe" if os.name == "nt" else "gdrv")
+        cls.exe = Path(cls.tmp.name) / ("armhost_gravity_test_driver.exe" if os.name == "nt" else "armhost_gravity_test_driver")
         if not (ARM / "arm_dynamics.c").read_text(encoding="utf-8").strip():
             raise unittest.SkipTest("arm_dynamics.c 是空文件")
         if not build_driver(cls.exe):

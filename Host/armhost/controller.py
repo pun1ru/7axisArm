@@ -25,6 +25,7 @@ class MonitorController:
     def __init__(self, buffer_capacity: int = 30000, joint_count: int = 7) -> None:
         self.buffer = SampleBuffer(buffer_capacity, joint_count)
         self.recorder = CsvRecorder()
+        self.friction_recorder = CsvRecorder()      # 摩擦拟合专用记录，与普通记录互不影响
         self.snapshot = SnapshotRecorder()
         self.backend: RobotBackend | None = None
         self._latest: RobotSample | None = None
@@ -56,6 +57,7 @@ class MonitorController:
 
     def shutdown(self) -> None:
         self.recorder.stop()
+        self.friction_recorder.stop()
         self.snapshot.stop()
         self.set_backend(None)
 
@@ -67,6 +69,7 @@ class MonitorController:
         with self._lock:
             self._latest = s
         self.recorder.put(s)
+        self.friction_recorder.put(s)
 
     def _on_event(self, gen: int, kind: str, payload: Any) -> None:
         if gen != self._gen or kind == "system":

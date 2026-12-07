@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from armhost.kinematics import DHTable, euler_zyx_deg, forward_frames  # noqa: E402
+from armhost.kinematics import default_dh, euler_zyx_deg, forward_frames  # noqa: E402
 from armhost.model.gravity_fit import gravity_regressor  # noqa: E402
 from test_c_gravity import PI_USER, _find_vcvars  # noqa: E402
 
@@ -35,7 +35,8 @@ SRC = [FW / "Module" / "Arm" / n for n in ("arm.c", "arm_ik.c", "arm_jointctrl.c
                                            "arm_kinematics.c", "arm_dynamics.c")] + [
     FW / "Algorithm" / "Kinematics" / "dh.c", FW / "Algorithm" / "Kinematics" / "ik_numeric.c",
     FW / "Algorithm" / "Kinematics" / "ik_srs7.c", FW / "Algorithm" / "Kinematics" / "ik_analytic.c",
-    FW / "Algorithm" / "Kinematics" / "ik_analytic6.c", FW / "Algorithm" / "Control" / "PID" / "pid.c",
+    FW / "Algorithm" / "Kinematics" / "ik_analytic6.c", FW / "Algorithm" / "Kinematics" / "traj_cartesian.c",
+    FW / "Algorithm" / "Kinematics" / "traj_joint.c", FW / "Algorithm" / "Control" / "PID" / "pid.c",
     FW / "Algorithm" / "Math" / "algorism.c", STUB / "motor_stub.c", DRIVER]
 INC = [STUB, FW / "Module" / "Arm", FW / "Algorithm" / "Kinematics", FW / "Algorithm" / "Math",
        FW / "Algorithm" / "Control" / "PID", FW / "Drivers" / "Motor"]
@@ -93,7 +94,7 @@ def q_line(q):
 
 
 def gravity_ref(q_deg):
-    return gravity_regressor(DHTable(), np.radians(q_deg)) @ PI_USER
+    return gravity_regressor(default_dh(7), np.radians(q_deg)) @ PI_USER
 
 
 Q = [0.0, -30.0, 40.0, -50.0, 20.0, 10.0, 5.0]      # 限位内的一般位形
@@ -367,7 +368,7 @@ class TestArmRunGravity(unittest.TestCase):
         groups = out[-1].split("|")
         actual_pos = np.array(groups[1].split(), float)
         actual_euler = np.array(groups[3].split(), float)
-        expected = forward_frames(DHTable(), Q)[-1] @ END_TO_TCP
+        expected = forward_frames(default_dh(7), Q)[-1] @ END_TO_TCP
         np.testing.assert_allclose(actual_pos, expected[:3, 3], atol=1e-6)
         np.testing.assert_allclose(actual_euler, euler_zyx_deg(expected[:3, :3]), atol=1e-4)
 

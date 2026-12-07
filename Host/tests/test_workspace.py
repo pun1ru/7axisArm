@@ -14,9 +14,20 @@ from armhost.kinematics import (DHTable, branch_indices_deg, compute_branch, for
 from armhost.kinematics.workspace import sample_joint_configurations  # noqa: E402
 
 
+def diy7():
+    """七轴 DIY 臂 DH（含旧 TCP）：测试按 7 关节写，固定用它，不随固件机型变化。"""
+    from armhost.kinematics import DHRow, DHTable
+    rows = [(0.0, 0.0, 0.0626, 0.0), (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, -0.148, 0.0),
+            (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, 0.1, 0.0), (90.0, 0.0, 0.0, 0.0),
+            (90.0, 0.0, 0.0, 0.0)]
+    return DHTable([DHRow(*r) for r in rows], "七轴 DIY 测试表",
+                   tool_xyz_m=(0.0, 0.0, -0.045), tool_rpy_deg=(0.0, -90.0, 0.0))
+
+
+
 class TestWorkspace(unittest.TestCase):
     def test_batch_fk_matches_frame_fk(self):
-        table = DHTable()
+        table = diy7()
         q = np.array([[0.0] * 7,
                       [10.0, -20.0, 30.0, -40.0, 50.0, -60.0, 70.0],
                       [-179.0, 179.0, 0.0, 90.0, -90.0, 45.0, -45.0]])
@@ -24,7 +35,7 @@ class TestWorkspace(unittest.TestCase):
         np.testing.assert_allclose(forward_positions_deg(table, q), ref, atol=1e-12)
 
     def test_sampling_is_deterministic_and_voxelized(self):
-        table = DHTable()
+        table = diy7()
         limits = ((-90.0, 90.0), (-120.0, 120.0), (-150.0, 150.0), (-170.0, 170.0),
                   (-120.0, 120.0), (-180.0, 180.0), (-180.0, 180.0))
         a = sample_workspace(table, limits, samples=12_000, voxel_m=0.02, seed=7)
@@ -42,7 +53,7 @@ class TestWorkspace(unittest.TestCase):
         self.assertGreaterEqual(a.voxel_m, 0.02)
 
     def test_flexible_workspace_is_orientation_coverage_subset(self):
-        table = DHTable()
+        table = diy7()
         limits = ((-180.0, 180.0),) * 7
         all_dirs = sample_workspace(table, limits, samples=20_000, voxel_m=0.03,
                                     seed=17, flexible_min_sectors=1)
@@ -53,14 +64,14 @@ class TestWorkspace(unittest.TestCase):
         self.assertLess(len(flexible.flexible_points_m), len(flexible.points_m))
 
     def test_invalid_limits_rejected(self):
-        table = DHTable()
+        table = diy7()
         with self.assertRaises(ValueError):
             sample_workspace(table, ((0.0, 0.0),) * 7, samples=100)
         with self.assertRaises(ValueError):
             sample_workspace(table, ((0.0, 1.0),) * 6, samples=100)
 
     def test_branch_filter_matches_scalar_and_limits_configurations(self):
-        table = DHTable()
+        table = diy7()
         limits = ((-180.0, 180.0),) * 7
         q = np.random.default_rng(3).uniform(-180.0, 180.0, (200, 7))
         idx = branch_indices_deg(table, q)
@@ -72,7 +83,7 @@ class TestWorkspace(unittest.TestCase):
             self.assertTrue(np.all(branch_indices_deg(table, qb) == branch))
 
     def test_branch_specific_cloud_keeps_branch_metadata(self):
-        table = DHTable()
+        table = diy7()
         cloud = sample_workspace(table, ((-180.0, 180.0),) * 7, samples=4_000,
                                  voxel_m=0.03, seed=5, branch=5)
         self.assertEqual(cloud.branch, 5)

@@ -18,7 +18,7 @@ class TestIkPreview(unittest.TestCase):
             DHRow(90.0, 0.0, 0.207, 10.6949890),
             DHRow(90.0, 0.0, 0.0, -148.8585943),
             DHRow(90.0, 0.0, 0.0, 0.0),
-        ], "test")
+        ], "test", tool_xyz_m=(0.0, 0.0, 0.0), tool_rpy_deg=(0.0, 0.0, 0.0))
         self.param = make_srs_param(self.dh)
         self.assertIsNotNone(self.param)
         self.q = [10.0, -30.0, 20.0, 40.0, 15.0, -25.0, 30.0]

@@ -15,10 +15,14 @@ sys.path.insert(0, str(HOST / "tools"))
 import numpy as np  # noqa: E402
 
 import gravity_fit as gf  # noqa: E402
-from armhost.kinematics import DHTable  # noqa: E402
+from armhost.kinematics import DHRow, DHTable  # noqa: E402
 from armhost.model.recorder import header  # noqa: E402
 
-TABLE = DHTable()
+# 七轴 DIY 臂 DH：重力拟合测试数据按 7 关节生成，固定用它，不随固件机型变化
+TABLE = DHTable([DHRow(*r) for r in (
+    (0.0, 0.0, 0.0626, 0.0), (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, -0.148, 0.0),
+    (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, 0.1, 0.0), (90.0, 0.0, 0.0, 0.0),
+    (90.0, 0.0, 0.0, 0.0))], "七轴 DIY 测试表")
 
 
 def _write_csv(path: Path, q_deg, tau, vel=None, state=6, n=7):
@@ -118,7 +122,9 @@ class TestFit(unittest.TestCase):
                 paths.append(str(p))
             out = Path(d) / "fit.json"
             with contextlib.redirect_stdout(io.StringIO()):
-                rc = gf.main([*paths, "--out", str(out)])
+                dh7 = Path(d) / "dh7.json"
+                TABLE.save_json(dh7)
+                rc = gf.main([*paths, "--dh", str(dh7), "--out", str(out)])
             self.assertEqual(rc, 0)
             res = json.loads(out.read_text(encoding="utf-8"))
         self.assertEqual(res["rank"], 12)
@@ -195,8 +201,10 @@ class TestLoad(unittest.TestCase):
         if not files:
             self.skipTest("没有真实采集数据")
         buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            self.assertEqual(gf.main([str(f) for f in files]), 0)
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(buf):
+            dh7 = Path(d) / "dh7.json"      # 真实日志是七轴 DIY 臂采的
+            TABLE.save_json(dh7)
+            self.assertEqual(gf.main([*[str(f) for f in files], "--dh", str(dh7)]), 0)
         self.assertIn("秩 12 / 28", buf.getvalue())
 
 

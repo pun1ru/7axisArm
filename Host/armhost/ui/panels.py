@@ -24,9 +24,12 @@ class RecordPanel(QWidget):
     replay_requested = Signal(str, float, bool)    # path, speed, loop
     replay_pause = Signal(bool)
     replay_seek = Signal(float)
+    friction_saved = Signal(str)                   # 摩擦记录停止后的 CSV 路径
 
-    def __init__(self, recorder: CsvRecorder, snapshot: SnapshotRecorder, latest_fn, parent=None) -> None:
+    def __init__(self, recorder: CsvRecorder, snapshot: SnapshotRecorder, latest_fn, parent=None,
+                 friction_recorder: CsvRecorder | None = None, joint_count: int = 7) -> None:
         super().__init__(parent)
+        self.friction_recorder = friction_recorder
         self.recorder = recorder
         self.snapshot = snapshot
         self.latest_fn = latest_fn
@@ -68,6 +71,17 @@ class RecordPanel(QWidget):
         self.replay_info = QLabel("")
         self.replay_info.setObjectName("value")
 
+        # ---- 摩擦拟合记录（配合固件 ARM_SPD_TEST）
+        self.fric_joint = QComboBox()
+        self.set_joint_count(joint_count)
+        self.fric_joint.setToolTip("被测关节，写进文件名；需与遥控器 CH4 选中的关节一致")
+        self.fric_btn = QPushButton("● 开始记录")
+        self.fric_btn.setCheckable(True)
+        self.fric_btn.setEnabled(friction_recorder is not None)
+        self.fric_btn.toggled.connect(self._toggle_friction)
+        self.fric_info = QLabel("未记录")
+        self.fric_info.setObjectName("value")
+
         r1 = QHBoxLayout()
         r1.addWidget(QLabel("记录"))
         r1.addWidget(self.rec_btn)
@@ -91,6 +105,12 @@ class RecordPanel(QWidget):
         lay.addLayout(r1)
         lay.addLayout(r3)
         lay.addLayout(r2)
+        r4 = QHBoxLayout()
+        r4.addWidget(QLabel("摩擦拟合"))
+        r4.addWidget(self.fric_joint)
+        r4.addWidget(self.fric_btn)
+        r4.addWidget(self.fric_info, 1)
+        lay.addLayout(r4)
         note = QLabel("CSV 同时保存 MCU 采样时刻 mcu_time_us 与上位机接收时刻 host_time_ns；"
                       "回放按 MCU 时间节奏重放。")
         note.setObjectName("title")
@@ -125,6 +145,36 @@ class RecordPanel(QWidget):
     def stop_recording(self) -> None:
         if self.rec_btn.isChecked():
             self.rec_btn.setChecked(False)
+        if self.fric_btn.isChecked():
+            self.fric_btn.setChecked(False)
+
+    def set_joint_count(self, n: int) -> None:
+        cur = self.fric_joint.currentData()
+        self.fric_joint.clear()
+        for i in range(n):
+            self.fric_joint.addItem(f"J{i}", i)
+        if cur is not None and cur < n:
+            self.fric_joint.setCurrentIndex(cur)
+
+    def _toggle_friction(self, on: bool) -> None:
+        rec = self.friction_recorder
+        if rec is None:
+            return
+        if on:
+            j = int(self.fric_joint.currentData() or 0)
+            path = LOG_DIR / "friction" / datetime.now().strftime(f"friction_J{j}_%Y%m%d_%H%M%S.csv")
+            rec.start(path)
+            self.fric_btn.setText("■ 停止记录")
+            self.fric_joint.setEnabled(False)
+            self.fric_info.setText(f"记录中 {path.name}")
+        else:
+            rec.stop()
+            self.fric_btn.setText("● 开始记录")
+            self.fric_joint.setEnabled(True)
+            if rec.path:
+                self.fric_info.setText(f"已保存 {rec.path.name}  {rec.rows} 行"
+                                       + (f"，丢弃 {rec.dropped}" if rec.dropped else ""))
+                self.friction_saved.emit(str(rec.path))
 
     def _new_snapshot(self) -> None:
         if self.snapshot.active:

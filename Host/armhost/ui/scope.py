@@ -47,6 +47,23 @@ if not getattr(_PlotCurveItem, "_armhost_safe_pixel_padding", False):
     _PlotCurveItem._armhost_safe_pixel_padding = True
 
 
+def set_curve_data(curve, x, y) -> None:
+    """只把有限值交给 pyqtgraph。
+
+    不再用 skipFiniteCheck：NaN/Inf 进入 QPainterPath 可能造成原生崩溃，
+    而 Python 的 try/except 抓不到这类崩溃。
+    """
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    if x.shape != y.shape:
+        curve.setData([], [])
+        return
+    ok = np.isfinite(x) & np.isfinite(y)
+    if not ok.all():
+        x, y = x[ok], y[ok]
+    curve.setData(x, y)
+
+
 def decimate_minmax(x: np.ndarray, ys: np.ndarray, bins: int) -> tuple[np.ndarray, np.ndarray]:
     """所有勾选通道一起做 min/max 抽稀：每个桶输出 (min, max) 两个点，峰值不丢。
 
@@ -259,15 +276,14 @@ class ScopeWidget(QWidget):
         self.curves: dict[tuple[int, str], pg.PlotDataItem] = {}
         for j in range(joint_count):
             for q in QUANTITIES:
-                c = pg.PlotDataItem(name=f"J{j} {q.label}", pen=self._pen(j, q.key), skipFiniteCheck=True)
+                c = pg.PlotDataItem(name=f"J{j} {q.label}", pen=self._pen(j, q.key))
                 c.setVisible(False)
                 self.plots[qmap[q.key].group].addItem(c)
                 self.curves[(j, q.key)] = c
         self.pose_curves: dict[tuple[str, str, str], pg.PlotDataItem] = {}
         for group, source, axis, index, color_index in POSE_SERIES:
             name = f"{axis} {'实际' if source == 'actual' else '目标'}"
-            c = pg.PlotDataItem(name=name, pen=self._pose_pen(source, axis, color_index),
-                                skipFiniteCheck=True)
+            c = pg.PlotDataItem(name=name, pen=self._pose_pen(source, axis, color_index))
             self.plots[group].addItem(c)
             self.pose_curves[(group, source, axis)] = c
         self.selector.changed.connect(self._apply_selection)
@@ -578,7 +594,7 @@ class ScopeWidget(QWidget):
             bins = max(200, int(vb.width()) or 1000)
             xs, ys = decimate_minmax(x[i0:i1], ys, bins)
             for c, key in enumerate(sel):
-                self.curves[key].setData(xs, ys[:, c], skipFiniteCheck=True)
+                set_curve_data(self.curves[key], xs, ys[:, c])
         if "position" in self._visible_groups() or "attitude" in self._visible_groups():
             bins = max(200, int(vb.width()) or 1000)
             pose_step = max(1, (i1 - i0) // (2 * bins))
@@ -596,10 +612,10 @@ class ScopeWidget(QWidget):
                 if group not in self._visible_groups():
                     continue
                 for axis, _label, axis_index in POSE_AXES:
-                    self.pose_curves[(group, "actual", axis)].setData(
-                        pose_x, actual[:, axis_index], skipFiniteCheck=True)
-                    self.pose_curves[(group, "target", axis)].setData(
-                        pose_x, target[:, axis_index], skipFiniteCheck=True)
+                    set_curve_data(self.pose_curves[(group, "actual", axis)],
+                                   pose_x, actual[:, axis_index])
+                    set_curve_data(self.pose_curves[(group, "target", axis)],
+                                   pose_x, target[:, axis_index])
         # 十字光标读的是原始点；保存一份引用即可（view() 返回的本来就是拷贝）
         self._last_x = x
         self._last_v = v

@@ -15,7 +15,16 @@ import numpy as np  # noqa: E402
 from PySide6.QtCore import QCoreApplication  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from armhost.kinematics import DHTable, current_dh  # noqa: E402
+from armhost.kinematics import DHRow, DHTable, current_dh  # noqa: E402
+
+
+def diy7() -> DHTable:
+    """七轴 DIY 臂 DH：界面测试按七轴关节数写，固定用它，不随固件机型变化。"""
+    rows = [(0.0, 0.0, 0.0626, 0.0), (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, -0.148, 0.0),
+            (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, 0.1, 0.0), (90.0, 0.0, 0.0, 0.0),
+            (90.0, 0.0, 0.0, 0.0)]
+    return DHTable([DHRow(*r) for r in rows], "七轴 DIY 测试表",
+                   tool_xyz_m=(0.0, 0.0, -0.045), tool_rpy_deg=(0.0, -90.0, 0.0))
 from armhost.model.state import RobotSample  # noqa: E402
 from armhost.protocol import ArmPosture, JointRecord, PostureFlag  # noqa: E402
 from armhost.protocol.enums import IkMethod  # noqa: E402
@@ -221,7 +230,7 @@ class TestPosePanel(unittest.TestCase):
 
     def test_live_manual_and_dh_edit(self):
         cur = {"s": sample([0] * 7)}
-        p = PosePanel(lambda: cur["s"], table=DHTable())
+        p = PosePanel(lambda: cur["s"], table=diy7())
         p.resize(1200, 700)
         p.show()
         pump(0.15)

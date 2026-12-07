@@ -17,6 +17,7 @@ from ..model.backend import MockBackend, ReplayBackend, SerialBackend
 from ..model.sim import SimBackend
 from ..robot_spec import SPECS, spec_for
 from . import theme
+from .friction_panel import FrictionFitPanel
 from .gravity_panel import GravityFitPanel
 from .host_panel import HostPanel
 from .exchange_panel import ExchangePanel
@@ -172,7 +173,10 @@ class MonitorWindow(QMainWindow):
         self.splitDockWidget(dock, host_dock, Qt.Vertical)
 
         # ---------------------------------------------------------- 底部标签
-        self.record = RecordPanel(self.ctrl.recorder, self.ctrl.snapshot, self.ctrl.latest)
+        self.record = RecordPanel(self.ctrl.recorder, self.ctrl.snapshot, self.ctrl.latest,
+                                  friction_recorder=self.ctrl.friction_recorder, joint_count=self.joint_count)
+        self.friction = FrictionFitPanel(self.joint_count)
+        self.record.friction_saved.connect(lambda p: self.friction.add_file(p))
         self.record.replay_requested.connect(self._start_replay)
         self.record.replay_pause.connect(self._replay_pause)
         self.record.replay_seek.connect(self._replay_seek)
@@ -185,6 +189,8 @@ class MonitorWindow(QMainWindow):
         tabs.addTab(self.record, "记录 / 回放")
         self.gravity_tab = scrollable(self.gravity)
         tabs.addTab(self.gravity_tab, "重力拟合")
+        self.friction_tab = scrollable(self.friction)
+        tabs.addTab(self.friction_tab, "摩擦拟合")
         tabs.addTab(self.stats, "统计")
         tabs.addTab(self.events, "事件")
         tabs.addTab(self.hex, "原始数据")

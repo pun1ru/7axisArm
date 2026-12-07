@@ -17,12 +17,28 @@ from armhost.kinematics import (ARMSIM_MAIN, BIGARM_BASE_RPY_DEG, BIGARM_BASE_XY
                                 link_transform)
 
 
+# 七轴 DIY 臂的 DH（原固件副本），运动学公式测试固定用它，不随固件机型变化
+DIY7_DH = (
+    DHRow(0.0, 0.0, 0.0626, 0.0),
+    DHRow(90.0, 0.0, 0.0, 0.0),
+    DHRow(90.0, 0.0, -0.148, 0.0),
+    DHRow(90.0, 0.0, 0.0, 0.0),
+    DHRow(90.0, 0.0, 0.1, 0.0),
+    DHRow(90.0, 0.0, 0.0, 0.0),
+    DHRow(90.0, 0.0, 0.0, 0.0),
+)
+
+
+def diy7() -> DHTable:
+    return DHTable([DHRow(*r.as_tuple()) for r in DIY7_DH], "七轴 DIY 测试表")
+
+
 class TestDH(unittest.TestCase):
     def test_firmware_parse_matches_builtin(self):
         if not FIRMWARE_MODULE_INIT.exists():
             self.skipTest("没有单片机工程")
         t = DHTable.from_firmware_source()
-        self.assertEqual(t.n, 7)
+        self.assertEqual(t.n, 6)
         self.assertEqual([r.as_tuple() for r in t.rows], [r.as_tuple() for r in BUILTIN_DH],
                          "固件 DH 改了，同步 armhost/kinematics/dh.py 的 BUILTIN_DH")
         self.assertEqual(t.tool_xyz_m, FIRMWARE_TCP_XYZ_M)
@@ -72,7 +88,7 @@ class TestDH(unittest.TestCase):
     def test_zero_pose_matches_dh_params_md(self):
         """dh_params.md 7.3：理想版 O_1=O_2 在 +62.6 mm，O_3=O_4 在 +210.6 mm，O_5=O_6=O_7 在 +310.6 mm（相对 O_0）
         7 节轴向：z1=+Z z2=−Y z3=−Z z4=+Y z5=+Z z6=−Y z7=−Z"""
-        F = forward_frames(DHTable(), [0] * 7)
+        F = forward_frames(diy7(), [0] * 7)
         z_expect = [0.0626, 0.0626, 0.2106, 0.2106, 0.3106, 0.3106, 0.3106]
         axis_expect = [(0, 0, 1), (0, -1, 0), (0, 0, -1), (0, 1, 0), (0, 0, 1), (0, -1, 0), (0, 0, -1)]
         for i in range(7):
@@ -81,16 +97,16 @@ class TestDH(unittest.TestCase):
 
     def test_rotation_about_joint_axis(self):
         """J0 转 90°：J0 轴不动，后面所有原点都在 J0 轴上（理想版全共线），x 轴转到 +Y"""
-        F = forward_frames(DHTable(), [90, 0, 0, 0, 0, 0, 0])
+        F = forward_frames(diy7(), [90, 0, 0, 0, 0, 0, 0])
         np.testing.assert_allclose(F[1][:3, 0], (0, 1, 0), atol=1e-9)
         np.testing.assert_allclose(F[7][:3, 3], (0, 0, 0.3106), atol=1e-9)
         # J1 转 90°：末端绕 −Y（z2）转，从 +Z 方向转到 −X
-        F = forward_frames(DHTable(), [0, 90, 0, 0, 0, 0, 0])
+        F = forward_frames(diy7(), [0, 90, 0, 0, 0, 0, 0])
         np.testing.assert_allclose(F[7][:3, 3], (-0.248, 0, 0.0626), atol=1e-9)
 
     def test_multiturn_equivalent(self):
-        a = forward_frames(DHTable(), [10, 20, 30, 40, 50, 60, 70])[-1]
-        b = forward_frames(DHTable(), [370, 20 - 720, 30, 40, 50, 60, 70])[-1]
+        a = forward_frames(diy7(), [10, 20, 30, 40, 50, 60, 70])[-1]
+        b = forward_frames(diy7(), [370, 20 - 720, 30, 40, 50, 60, 70])[-1]
         np.testing.assert_allclose(a, b, atol=1e-9)
 
     def test_matches_firmware_formula(self):
@@ -105,7 +121,7 @@ class TestDH(unittest.TestCase):
         np.testing.assert_allclose(T[:3, :3] @ T[:3, :3].T, np.eye(3), atol=1e-12)
 
     def test_euler(self):
-        F = forward_frames(DHTable(), [0] * 7)
+        F = forward_frames(diy7(), [0] * 7)
         roll, pitch, yaw = euler_zyx_deg(F[-1][:3, :3])
         # q=0 末端 z7 = −Z：绕 x 转了 180°
         self.assertAlmostEqual(abs(roll), 180.0, places=6)

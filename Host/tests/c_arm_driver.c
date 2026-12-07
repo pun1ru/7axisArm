@@ -90,6 +90,8 @@ int main(void)
             if (scanf("%d %d %d %d %f %f %f", &en, &ub, &sign, &mask, &kp, &pid_max, &total_max) != 7) return 2;
             memset(&c, 0, sizeof(c));
             c.param.joint_count = TEST_JOINTS;
+            c.param.traj.duration_s = 2.0f;   /* Arm_Init 要求 > 0 */
+            c.param.traj.cycle_s = 0.001f;    /* Arm_Init 要求 > 0 */
             for (unsigned i = 0; i < TEST_JOINTS; ++i)
             {
                 c.motor.joint[i] = &g_motor[i];
@@ -104,6 +106,14 @@ int main(void)
             static const DH_Param_t DH[7] = {{0, 0, 0.0626f, 0}, {90, 0, 0, 0}, {90, 0, -0.148f, 0}, {90, 0, 0, 0},
                                              {90, 0, 0.1f, 0}, {90, 0, 0, 0}, {90, 0, 0, 0}};
             memcpy(c.param.dh, DH, sizeof(DH));
+            {
+                /* 与 test_c_arm_run.py 的 END_TO_TCP 一致：旧七轴臂的固定工具系 */
+                static const float E2T[4][4] = {{0.0f, 0.0f, -1.0f, 0.0f},
+                                                {0.0f, 1.0f, 0.0f, 0.0f},
+                                                {1.0f, 0.0f, 0.0f, -0.045f},
+                                                {0.0f, 0.0f, 0.0f, 1.0f}};
+                memcpy(c.param.end_to_tcp, E2T, sizeof(E2T));
+            }
             c.state.role = ARM_ROLE_MASTER;
             c.state.init_state = ARM_PROTECTED;
             c.param.gravity.enable = (uint8_t)en;

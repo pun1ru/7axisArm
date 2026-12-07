@@ -18,7 +18,7 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import gravity_fit as cli  # noqa: E402
-from armhost.kinematics import DHTable  # noqa: E402
+from armhost.kinematics import DHRow, DHTable  # noqa: E402
 from armhost.model import gravity_fit as gf  # noqa: E402
 from armhost.ui import theme  # noqa: E402
 from armhost.ui.gravity_panel import GravityFitPanel  # noqa: E402
@@ -26,7 +26,11 @@ from test_gravity_fit import _poses, _write_csv  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 theme.apply(app)
-TABLE = DHTable()
+# 七轴 DIY 臂 DH：重力面板测试数据按 7 关节生成，固定用它，不随固件机型变化
+TABLE = DHTable([DHRow(*r) for r in (
+    (0.0, 0.0, 0.0626, 0.0), (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, -0.148, 0.0),
+    (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, 0.1, 0.0), (90.0, 0.0, 0.0, 0.0),
+    (90.0, 0.0, 0.0, 0.0))], "七轴 DIY 测试表")
 
 
 def _synthetic(d: Path, name: str, rng, pi, n_pose=25, **kw) -> Path:
@@ -69,12 +73,16 @@ class TestGravityPanel(unittest.TestCase):
 
     def test_matches_cli(self):
         files = [_synthetic(self.dir, f"{k}.csv", self.rng, self.pi) for k in range(2)]
+        dh7 = str(self.dir) + "/dh7.json"
+        TABLE.save_json(dh7)
+        loaded = DHTable.load_json(dh7)       # 来源名与 CLI 读 JSON 时一致
+        self.panel._get_table = lambda: loaded
         for p in files:
             self.panel.add_file(p)
         r = self.panel.run()
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            self.assertEqual(cli.main([*map(str, files), "--dh", "builtin"]), 0)
+            self.assertEqual(cli.main([*map(str, files), "--dh", dh7]), 0)
         self.assertEqual(self.panel.report.toPlainText().strip(), buf.getvalue().strip())
         self.assertEqual(r.rank, 12)
 

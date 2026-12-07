@@ -26,6 +26,17 @@ from armhost.ui import theme  # noqa: E402
 from armhost.ui.joint_table import JointTable  # noqa: E402
 from armhost.ui.main_window import MonitorWindow  # noqa: E402
 
+
+def diy7():
+    """七轴 DIY 臂 DH（含旧 TCP）：测试按 7 关节写，固定用它，不随固件机型变化。"""
+    from armhost.kinematics import DHRow, DHTable
+    rows = [(0.0, 0.0, 0.0626, 0.0), (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, -0.148, 0.0),
+            (90.0, 0.0, 0.0, 0.0), (90.0, 0.0, 0.1, 0.0), (90.0, 0.0, 0.0, 0.0),
+            (90.0, 0.0, 0.0, 0.0)]
+    return DHTable([DHRow(*r) for r in rows], "七轴 DIY 测试表",
+                   tool_xyz_m=(0.0, 0.0, -0.045), tool_rpy_deg=(0.0, -90.0, 0.0))
+
+
 app = QApplication.instance() or QApplication([])
 theme.apply(app)
 
@@ -188,7 +199,7 @@ class TestJointPoseRows(unittest.TestCase):
     def test_rows_use_forward_kinematics_for_actual_and_target(self):
         from armhost.kinematics import DHTable
 
-        table = DHTable()
+        table = diy7()
         widget = JointTable(7, table_provider=lambda: table)
         actual = [5.0, 15.0, -20.0, 10.0, 25.0, -10.0, 30.0]
         target = [8.0, 20.0, -15.0, 12.0, 28.0, -8.0, 33.0]
@@ -217,7 +228,7 @@ class TestJointPoseRows(unittest.TestCase):
     def test_raw_ik_target_pose_has_third_row(self):
         from armhost.kinematics import DHTable
 
-        widget = JointTable(7, table_provider=lambda: DHTable())
+        widget = JointTable(7, table_provider=lambda: diy7())
         posture = ArmPosture(target_valid=True, target_x=0.125, target_y=-0.25,
                              target_z=0.375, target_roll=4.0, target_pitch=5.0,
                              target_yaw=6.0)

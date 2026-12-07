@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-FIRMWARE_MODULE_INIT = REPO_ROOT / "Real" / "DIYcontroller" / "App" / "module_init.c"
+FIRMWARE_MODULE_INIT = REPO_ROOT / "Real" / "smallOrange" / "App" / "module_init.c"
 ARMSIM_MAIN = REPO_ROOT / "Simulation" / "ArmSim" / "main.cpp"
 
 
@@ -35,8 +35,19 @@ class DHRow:
         return (self.alpha_deg, self.a_m, self.d_m, self.theta_offset_deg)
 
 
-# 旧固件 module_init.c 的副本（2026-10-30），只用于固件对照测试 / 显式恢复
+# 当前固件 Real/smallOrange/App/module_init.c 的副本（2026-12-02，六轴 PUMA 型），
+# 只用于固件对照测试 / 显式恢复
 BUILTIN_DH = (
+    DHRow(0.0, 0.0, 0.0, 0.0),
+    DHRow(-90.0, 0.0, 0.0, 0.0),
+    DHRow(0.0, 0.36, 0.0, 0.0),
+    DHRow(-90.0, 0.02, 0.36695, 0.0),
+    DHRow(90.0, 0.0, 0.0, 0.0),
+    DHRow(-90.0, 0.0, 0.0, 0.0),
+)
+
+# 旧七轴 DIY 臂（Real/DIYcontroller）的副本：七轴界面 / 七轴模拟器在固件表不足 7 行时回退用
+LEGACY7_DH = (
     DHRow(0.0, 0.0, 0.0626, 0.0),
     DHRow(90.0, 0.0, 0.0, 0.0),
     DHRow(90.0, 0.0, -0.148, 0.0),
@@ -45,6 +56,8 @@ BUILTIN_DH = (
     DHRow(90.0, 0.0, 0.0, 0.0),
     DHRow(90.0, 0.0, 0.0, 0.0),
 )
+LEGACY7_TCP_XYZ_M = (0.0, 0.0, -0.045)
+LEGACY7_TCP_RPY_DEG = (0.0, -90.0, 0.0)
 
 # 当前 BigArm（Simulation/mujoco/BigArm）的副本。源码在 ArmSim main.cpp 的 MakeArmConfig()；
 # 解析不到源码时用它，避免 Host 又退回旧 DIY 臂参数。
@@ -57,8 +70,9 @@ BIGARM_DH = (
     DHRow(90.0, 0.0, 0.0, -148.8585943),
     DHRow(90.0, 0.0, 0.0, 0.0),
 )
-FIRMWARE_TCP_XYZ_M = (0.0, 0.0, -0.045)
-FIRMWARE_TCP_RPY_DEG = (0.0, -90.0, 0.0)
+# smallOrange ARM_END_TO_TCP：R = [[0,0,1],[0,-1,0],[1,0,0]]，平移 z = 0.10645 m
+FIRMWARE_TCP_XYZ_M = (0.0, 0.0, 0.10645)
+FIRMWARE_TCP_RPY_DEG = (180.0, -90.0, 0.0)
 BIGARM_BASE_XYZ_M = (0.000558840342, -0.0208529944, 0.038)
 BIGARM_BASE_RPY_DEG = (90.0, -90.0, 0.0)
 # link8 -> TCP。TCP 原点取两根夹爪质心的中点（robot_fixed.urdf 的两个
@@ -213,7 +227,8 @@ def default_dh(joints: int | None = None) -> DHTable:
     if joints is None or joints == table.n:
         return table
     if joints > table.n:
-        table = DHTable()
+        table = DHTable([DHRow(*r.as_tuple()) for r in LEGACY7_DH], "旧七轴 DIY 副本",
+                        tool_xyz_m=LEGACY7_TCP_XYZ_M, tool_rpy_deg=LEGACY7_TCP_RPY_DEG)
     if joints < 1 or joints > table.n:
         raise ValueError(f"DH 表只有 {table.n} 行，取不出 {joints} 行")
     if joints < table.n:

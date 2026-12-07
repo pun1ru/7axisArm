@@ -1,7 +1,4 @@
 {
-  "clangd.arguments": [
-    "--compile-commands-dir=${workspaceFolder}/Real/DIYcontroller/MDK-ARM/out/dm_mcV610/dm_mcV610"
-  ],
   "clangd.onConfigChanged": "restart",
   "C_Cpp.intelliSenseEngine": "disabled",
   "files.associations": {
@@ -12,5 +9,9 @@
   "emberprobe.sampleFrequencyHz": 20,
   "emberprobe.cmsisDapQuirk": "enable",
   "emberprobe.adapterSpeedKhz": 1000,
-  "emberprobe.samplingAdapterSpeedKhz": 100
+  "emberprobe.samplingAdapterSpeedKhz": 1000,
+  "emberprobe.openocdPath": "openocd",
+  "clangd.arguments": [
+    "--compile-commands-dir=${workspaceFolder}/Real/DIYcontroller/MDK-ARM/out/dm_mcV610/dm_mcV610"
+  ]
 }
