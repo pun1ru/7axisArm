@@ -96,6 +96,14 @@ class TestBleTransport(unittest.TestCase):
         self.assertEqual(self.transport.stats.snapshot()["tx_frames"], 1)
         self.assertIn(LinkState.CONNECTED, states)
 
+    def test_ble_backend_uses_relaxed_link_timing(self):
+        from armhost.model.backend import BleBackend
+
+        backend = BleBackend.open_station()
+        self.assertEqual(backend.link.heartbeat_period_s, 0.1)
+        self.assertEqual(backend.link.link_timeout_s, 1.5)
+        self.assertEqual(backend.link.ack_timeout_s, 0.8)
+
     def test_write_rejected_before_connection(self):
         self.assertFalse(self.transport.write(b"old command"))
         self.assertEqual(self.transport.stats.snapshot()["tx_dropped"], 1)

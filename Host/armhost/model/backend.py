@@ -73,9 +73,10 @@ class SerialBackend(RobotBackend):
     is_hardware = True
     can_estop = True
 
-    def __init__(self, transport: Any, label: str | None = None) -> None:
+    def __init__(self, transport: Any, label: str | None = None,
+                 *, link_options: dict[str, Any] | None = None) -> None:
         super().__init__()
-        self.link = ArmLink(transport)
+        self.link = ArmLink(transport, **(link_options or {}))
         self.label = label or getattr(getattr(transport, "config", None), "port", self.name)
         self._clock = McuClock()
         self._posture = None
@@ -229,7 +230,12 @@ class BleBackend(SerialBackend):
 
     @classmethod
     def open_station(cls, device_name: str = "station") -> "BleBackend":
-        return cls(BleTransport(BleConfig(device_name=device_name)), label=f"BLE {device_name}")
+        # 设备侧安全心跳仍保持 100 ms；只放宽上位机接收与命令应答判定，容忍 BLE 调度抖动。
+        return cls(BleTransport(BleConfig(device_name=device_name)),
+                   label=f"BLE {device_name}",
+                   link_options={"heartbeat_period_s": 0.1,
+                                 "link_timeout_s": 1.5,
+                                 "ack_timeout_s": 0.8})
 
 
 class MockBackend(SerialBackend):

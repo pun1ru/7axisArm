@@ -101,7 +101,7 @@ class MonitorController:
                     pass
             return f"[MCU {p.mcu_time_us / 1e6:10.3f}s] {sev:5s} {code} src={p.source} val={p.value}{extra}"
         if kind == "link":
-            return "链路恢复" if p else "链路丢失：300 ms 未收到有效帧"
+            return "链路恢复" if p else "链路丢失：超时未收到有效帧"
         if kind == "transport":
             return f"传输 {p[0]} {p[1]}"
         if kind == "device_info":
