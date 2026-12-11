@@ -7,7 +7,7 @@
 * 心跳：每 heartbeat_period_s 发一次；超过 link_timeout_s 没收到任何有效帧判链路丢失
 * 断线：所有 pending 以 LinkLostError 失败，解析器和序号跟踪复位
 
-订阅回调在串口读线程中执行：只能做轻量工作（入队 / 写缓存），不能操作 Qt 控件。
+订阅回调在传输接收线程中执行：只能做轻量工作（入队 / 写缓存），不能操作 Qt 控件。
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import threading
 import time
 from concurrent.futures import Future
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 from ..protocol import (Ack, AckResult, ClearTorque, DecodeError, DeviceInfo, DeviceInfoReq,
                         Estop, EstopAction, ExchangeCommand, Frame, FrameFlag, FrameParser,
@@ -28,7 +28,21 @@ from ..protocol.params import BY_ID
 from .hexlog import HexLog
 from .mirror import ArmMirror
 from .stats import LinkStats, SeqCounter, SeqTracker
-from .transport import LinkState, SerialTransport
+from .transport import LinkState
+
+
+class Transport(Protocol):
+    """ArmLink 所需的字节传输接口；串口和 BLE 都实现它。"""
+    @property
+    def is_connected(self) -> bool: ...
+
+    def add_rx_listener(self, cb: Callable) -> None: ...
+    def add_tx_listener(self, cb: Callable) -> None: ...
+    def add_state_listener(self, cb: Callable) -> None: ...
+    def open(self) -> None: ...
+    def close(self, timeout: float = 1.0) -> None: ...
+    def write(self, frame: bytes) -> bool: ...
+
 
 log = logging.getLogger("armhost.comm.link")
 
@@ -74,7 +88,7 @@ Listener = Callable[[Received], None]
 
 
 class ArmLink:
-    def __init__(self, transport: SerialTransport, *, ack_timeout_s: float = 0.15,
+    def __init__(self, transport: Transport, *, ack_timeout_s: float = 0.15,
                  retries: int = 2, heartbeat_period_s: float = 0.1,
                  link_timeout_s: float = 0.3, tick_s: float = 0.01) -> None:
         self.transport = transport

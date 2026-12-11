@@ -13,7 +13,7 @@ from ..comm import FaultConfig, list_serial_ports
 from ..controller import MonitorController
 from ..kinematics import current_dh, default_dh
 from ..model import channel_stats, timing_stats
-from ..model.backend import MockBackend, ReplayBackend, SerialBackend
+from ..model.backend import BleBackend, MockBackend, ReplayBackend, SerialBackend
 from ..model.sim import SimBackend
 from ..robot_spec import SPECS, spec_for
 from . import theme
@@ -35,6 +35,7 @@ SRC_MOCK = "mock"
 SRC_MOCK_NOISY = "mock_noisy"
 SRC_SIM = "sim"
 SRC_SERIAL = "serial"
+SRC_BLE = "ble"
 DH_EMBEDDED = "embedded"
 DH_BIGARM = "bigarm"
 DH_CUSTOM = "custom"
@@ -72,6 +73,8 @@ class MonitorWindow(QMainWindow):
         self.src.addItem("模拟设备（含噪声/丢字节）", SRC_MOCK_NOISY)
         self.src.addItem("仿真（MuJoCo / 内置模型）", SRC_SIM)
         self.src.addItem("串口", SRC_SERIAL)
+        if joint_count == 3:
+            self.src.addItem("蓝牙（station）", SRC_BLE)
         self.src.currentIndexChanged.connect(self._on_src)
         tb.addWidget(self.src)
         tb.addWidget(QLabel(" 端口 "))
@@ -263,13 +266,13 @@ class MonitorWindow(QMainWindow):
 
     # ================================================================ 数据源
     def _on_src(self) -> None:
-        """未连接时：只有选了"串口"，端口 / 波特率才可选。"""
+        """未连接时：只有选了串口，端口和波特率才可选；BLE 固定扫描 station。"""
         serial = self.src.currentData() == SRC_SERIAL
         for w in (self.port, self.baud):
             w.setEnabled(serial)
-            w.setToolTip("" if serial else "数据源为模拟设备时不需要串口参数")
+            w.setToolTip("" if serial else "蓝牙或模拟数据源不需要串口参数")
         self.refresh_act.setEnabled(serial)
-        self.src.setToolTip("")
+        self.src.setToolTip("蓝牙选项仅三轴兑换站可用" if self.joint_count == 3 else "")
 
     def _refresh_ports(self) -> None:
         cur = self.port.currentData()
@@ -293,6 +296,10 @@ class MonitorWindow(QMainWindow):
                 if not port:
                     raise ValueError("没有可用串口")
                 backend = SerialBackend.open_port(port, int(self.baud.currentData()))
+            elif src == SRC_BLE:
+                if self.joint_count != 3:
+                    raise ValueError("蓝牙连接仅支持三轴兑换站")
+                backend = BleBackend.open_station()
             elif src == SRC_MOCK_NOISY:
                 backend = MockBackend(faults=FaultConfig(noise_prob=0.03, corrupt_prob=0.02, drop_prob=0.02,
                                                          chunk_max=31), joint_count=self.joint_count)
@@ -317,7 +324,8 @@ class MonitorWindow(QMainWindow):
             QGuiApplication.restoreOverrideCursor()
         replay = isinstance(backend, ReplayBackend)
         # 下拉框跟随实际数据源（命令行 --sim / --mock 直接连接时也一致）
-        src = {"sim": SRC_SIM, "mock": SRC_MOCK, "serial": SRC_SERIAL}.get(getattr(backend, "name", ""))
+        src = {"sim": SRC_SIM, "mock": SRC_MOCK, "serial": SRC_SERIAL,
+               "ble": SRC_BLE}.get(getattr(backend, "name", ""))
         if src is not None and isinstance(backend, MockBackend) and backend.device.faults.noise_prob:
             src = SRC_MOCK_NOISY
         if src is not None:

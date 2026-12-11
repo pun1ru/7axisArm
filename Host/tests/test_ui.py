@@ -194,6 +194,23 @@ class TestWindowLayout(unittest.TestCase):
         self.assertEqual(w.scope.table.tool_xyz_m, bigarm.tool_xyz_m)
         self.assertEqual(w.scope.table.tool_rpy_deg, bigarm.tool_rpy_deg)
 
+    def test_three_axis_offers_ble_and_keeps_serial(self):
+        seven_sources = [self.w.src.itemData(i) for i in range(self.w.src.count())]
+        self.assertIn("serial", seven_sources)
+        self.assertNotIn("ble", seven_sources)
+
+        w = MonitorWindow(joint_count=3)
+        try:
+            sources = [w.src.itemData(i) for i in range(w.src.count())]
+            self.assertIn("serial", sources)
+            self.assertIn("ble", sources)
+            w.src.setCurrentIndex(w.src.findData("ble"))
+            w._on_src()
+            self.assertFalse(w.port.isEnabled())
+            self.assertFalse(w.baud.isEnabled())
+        finally:
+            w.close()
+
 
 class TestJointPoseRows(unittest.TestCase):
     def test_rows_use_forward_kinematics_for_actual_and_target(self):

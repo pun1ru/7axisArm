@@ -1,4 +1,4 @@
-"""可切换的数据后端：串口真机 / 模拟设备 / CSV 回放。都不依赖 Qt。
+"""可切换的数据后端：串口真机 / BLE 真机 / 模拟设备 / CSV 回放。都不依赖 Qt。
 
 UI 只认 RobotBackend：
   add_sample_listener(cb)  cb(RobotSample)，在后端线程里调用，必须轻量
@@ -15,7 +15,8 @@ from concurrent.futures import Future
 from pathlib import Path
 from typing import Any, Callable
 
-from ..comm import ArmLink, FaultConfig, SerialConfig, SerialTransport, SimDevice, make_mock_transport
+from ..comm import (ArmLink, BleConfig, BleTransport, FaultConfig, SerialConfig,
+                    SerialTransport, SimDevice, make_mock_transport)
 from ..comm.stats import McuClock
 from ..protocol import MsgType
 from ..protocol.msg_report import JointState
@@ -72,10 +73,10 @@ class SerialBackend(RobotBackend):
     is_hardware = True
     can_estop = True
 
-    def __init__(self, transport: SerialTransport, label: str | None = None) -> None:
+    def __init__(self, transport: Any, label: str | None = None) -> None:
         super().__init__()
         self.link = ArmLink(transport)
-        self.label = label or transport.config.port
+        self.label = label or getattr(getattr(transport, "config", None), "port", self.name)
         self._clock = McuClock()
         self._posture = None
         self._exchange = None
@@ -220,6 +221,15 @@ class SerialBackend(RobotBackend):
         d["device_info"] = self.link.device_info
         d["system"] = self.link.mirror.snapshot().system
         return d
+
+
+class BleBackend(SerialBackend):
+    """三轴 station 的 BLE 后端；协议层与串口完全相同。"""
+    name = "ble"
+
+    @classmethod
+    def open_station(cls, device_name: str = "station") -> "BleBackend":
+        return cls(BleTransport(BleConfig(device_name=device_name)), label=f"BLE {device_name}")
 
 
 class MockBackend(SerialBackend):

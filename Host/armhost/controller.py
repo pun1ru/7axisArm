@@ -1,6 +1,6 @@
 """监视界面的控制器：持有后端、缓存、记录器，桥接后端线程与 GUI。不依赖 Qt。
 
-后端回调（串口读线程）里只做三件事：写环形缓存、记最新样本、非阻塞入记录队列。
+后端回调（串口或 BLE 接收线程）里只做三件事：写环形缓存、记最新样本、非阻塞入记录队列。
 事件放进 deque，由 GUI 定时器取走。GUI 不直接接触串口对象。
 """
 
@@ -103,7 +103,7 @@ class MonitorController:
         if kind == "link":
             return "链路恢复" if p else "链路丢失：300 ms 未收到有效帧"
         if kind == "transport":
-            return f"串口 {p[0]} {p[1]}"
+            return f"传输 {p[0]} {p[1]}"
         if kind == "device_info":
             return (f"设备 {p.fw_name} 协议 v{p.proto_version >> 4}.{p.proto_version & 15} "
                     f"{p.joint_count} 关节 记录 {p.joint_record_size} B 上报 {p.state_rate_hz} Hz")

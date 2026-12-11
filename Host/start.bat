@@ -16,7 +16,7 @@ if not defined PY (
 )
 
 rem ---- 缺依赖或版本不对就按锁文件安装
-%PY% -c "import PySide6,pyqtgraph,serial,numpy; assert PySide6.__version__=='6.8.3'; assert pyqtgraph.__version__=='0.14.0'; assert numpy.__version__=='2.4.6'; assert serial.__version__=='3.5'" >nul 2>nul
+%PY% -c "import PySide6,pyqtgraph,serial,numpy,bleak,importlib.metadata; assert PySide6.__version__=='6.8.3'; assert pyqtgraph.__version__=='0.14.0'; assert numpy.__version__=='2.4.6'; assert serial.__version__=='3.5'; assert importlib.metadata.version('bleak')=='3.1.0'" >nul 2>nul
 if errorlevel 1 (
     echo 缺少依赖或版本不匹配，正在安装 requirements.lock ...
     %PY% -m pip install -r requirements.lock
