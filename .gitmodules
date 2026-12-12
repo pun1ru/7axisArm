@@ -6,3 +6,19 @@
 	path = opensource/rmuc2027_mjarena
 	url = https://github.com/CosmosMount/rmuc2027_mjarena.git
 	branch = main
+[submodule "Real/originModel"]
+	path = Real/originModel
+	url = https://github.com/pun1ru/dm_mcV610.git
+	branch = originModel
+[submodule "Real/smallOrange"]
+	path = Real/smallOrange
+	url = https://github.com/pun1ru/dm_mcV610.git
+	branch = 6axisarm
+[submodule "Real/station"]
+	path = Real/station
+	url = https://github.com/pun1ru/dm_mcV610.git
+	branch = station
+[submodule "Real/steerChassis"]
+	path = Real/steerChassis
+	url = https://github.com/pun1ru/dm_mcV610.git
+	branch = steerChassis
