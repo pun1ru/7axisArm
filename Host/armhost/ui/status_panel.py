@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFormLayout, QGroupBox, QLabel, QVBoxLayout, QWidget
 
 from ..model import RobotSample, TimingStats, posture_text
-from ..protocol.enums import ArmState, MsgType, StatusFlag
+from ..protocol.enums import ArmState, MsgType, StationMode, StatusFlag
 from . import theme
 
 
@@ -96,7 +96,7 @@ class StatusPanel(QWidget):
         sysst = st.get("system")
         if sample is not None:
             try:
-                arm = ArmState(sample.arm_state).name
+                arm = (StationMode if len(sample.joints) == 3 else ArmState)(sample.arm_state).name
             except ValueError:
                 arm = str(sample.arm_state)
             d.set("arm", f"{_dot(theme.OK if sample.arm_state == ArmState.ENABLE else theme.MUTED)} {arm}")

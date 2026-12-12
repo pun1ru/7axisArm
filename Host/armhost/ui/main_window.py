@@ -20,6 +20,8 @@ from . import theme
 from .friction_panel import FrictionFitPanel
 from .gravity_panel import GravityFitPanel
 from .host_panel import HostPanel
+from .station_panel import StationPanel
+from ..protocol.enums import StationMode
 from .exchange_panel import ExchangePanel
 from .ik_panel import IkPanel
 from .joint_table import JointTable
@@ -122,11 +124,17 @@ class MonitorWindow(QMainWindow):
         self.estop_btn.setObjectName("estop")
         self.estop_btn.setToolTip("锁存急停：清除并拒绝上位机力矩设定（Ctrl+E）。遥控保护档仍是最高优先级")
         self.estop_btn.setShortcut("Ctrl+E")
-        self.estop_btn.clicked.connect(lambda: self.ctrl.estop(True))
+        if joint_count == 3:
+            self.estop_btn.setText("保护")
+            self.estop_btn.setToolTip("请求进入保护模式（Ctrl+E），遥控器在线时由遥控器控制")
+            self.estop_btn.clicked.connect(lambda: self.host.send(StationMode.PROTECTED))
+        else:
+            self.estop_btn.clicked.connect(lambda: self.ctrl.estop(True))
         tb.addWidget(self.estop_btn)
         self.release_btn = QPushButton("解除急停")
         self.release_btn.clicked.connect(self._release_estop)
-        tb.addWidget(self.release_btn)
+        if joint_count != 3:
+            tb.addWidget(self.release_btn)
 
         # ---------------------------------------------------------- 中央：波形 / 三维 / MuJoCo，关节表常驻下方
         self.scope = ScopeWidget(self.ctrl.buffer, joint_count, fps=int(self.cfg["ui"]["scope_fps"]),
@@ -138,11 +146,12 @@ class MonitorWindow(QMainWindow):
                               table=self._pose_fk_dh.copy(),
                               fps=int(self.cfg["ui"]["view3d_fps"]),
                               read_device_limits=self.ctrl.read_limits)
-        self.host = HostPanel(self.ctrl, joint_count)
+        self.host = StationPanel(self.ctrl) if joint_count == 3 else HostPanel(self.ctrl, joint_count)
         self.ik = IkPanel(self.ctrl, joint_count)
         self.exchange = ExchangePanel(self.ctrl)
         self.mujoco_tabs = QTabWidget()
-        self.mujoco_tabs.addTab(scrollable(self.ik), "IK 闭环")
+        if joint_count != 3:
+            self.mujoco_tabs.addTab(scrollable(self.ik), "IK 闭环")
         self.mujoco_tabs.addTab(scrollable(self.exchange), "兑换站")
         self.center_tabs = QTabWidget()
         self.center_tabs.addTab(self.scope, "实时波形")
@@ -168,7 +177,7 @@ class MonitorWindow(QMainWindow):
         dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
         self.addDockWidget(Qt.RightDockWidgetArea, dock)
 
-        host_dock = QDockWidget("Host 关节控制", self)
+        host_dock = QDockWidget("Station 模式" if joint_count == 3 else "Host 关节控制", self)
         host_dock.setObjectName("host_dock")
         host_dock.setWidget(scrollable(self.host))
         host_dock.setFeatures(QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetFloatable)
@@ -337,6 +346,9 @@ class MonitorWindow(QMainWindow):
             and hasattr(backend, "stop_host_loops") and hasattr(backend, "read_limits")
         ik_supported = host_supported and hasattr(backend, "set_ik_target") and hasattr(backend, "stop_ik")
         exchange_supported = backend is not None and hasattr(backend, "exchange_command")
+        if self.joint_count == 3:
+            host_supported = bool(getattr(backend, "is_hardware", False) and hasattr(backend, "set_station_mode"))
+            ik_supported = False
         self.host.set_connected(host_supported)
         self.ik.set_connected(host_supported, ik_supported)
         self.exchange.set_connected(exchange_supported)
@@ -355,8 +367,8 @@ class MonitorWindow(QMainWindow):
         self.conn_btn.blockSignals(False)
         self.arm_combo.setEnabled(backend is None)       # 连接中不能换机型
         can = backend is not None and backend.can_estop
-        self.estop_btn.setEnabled(can)
-        self.release_btn.setEnabled(can)
+        self.estop_btn.setEnabled(host_supported if self.joint_count == 3 else can)
+        self.release_btn.setEnabled(can and self.joint_count != 3)
         self.scope.set_paused(False)
         self._hex_toggle(self.hex.enable.isChecked())
 

@@ -6,7 +6,7 @@ import struct
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from .enums import (AckResult, ArmRole, ArmState, EventCode, ExchangePhase, ExchangeStateFlag,
+from .enums import (AckResult, ArmRole, ArmState, StationMode, EventCode, ExchangePhase, ExchangeStateFlag,
                     JointFlag, MotorStatus, MsgType, PostureFlag, Severity, StatusFlag)
 from .msg_link import DecodeError, as_enum, need
 
@@ -88,7 +88,7 @@ class JointState:
     TYPE: ClassVar[int] = MsgType.JOINT_STATE
     H: ClassVar[struct.Struct] = struct.Struct("<IBBBBHH")
     mcu_time_us: int = 0
-    arm_state: ArmState | int = ArmState.PROTECTED
+    arm_state: ArmState | StationMode | int = ArmState.PROTECTED
     status_flags: StatusFlag | int = StatusFlag.NONE
     host_cmd_age_ms: int = 0xFFFF
     joints: list[JointRecord] = field(default_factory=list)
@@ -107,7 +107,7 @@ class JointState:
             raise DecodeError(f"JOINT_STATE: record_size {rs} < {JointRecord.S.size}")
         need(p, cls.H.size + n * rs, "JOINT_STATE")
         joints = [JointRecord.decode(p, cls.H.size + i * rs) for i in range(n)]
-        return cls(t, as_enum(ArmState, st), StatusFlag(fl), age, joints)
+        return cls(t, as_enum(StationMode if n == 3 else ArmState, st), StatusFlag(fl), age, joints)
 
 
 @dataclass(slots=True)

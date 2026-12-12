@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar
 
 from .enums import (AckResult, EstopAction, ExchangeAction, HostIkAction, HostTargetAction, IkMethod,
-                    MsgType, ParamType)
+                    MsgType, ParamType, StationMode)
 from ..robot_spec import MAX_JOINTS, MIN_JOINTS
 from .msg_link import DecodeError, as_enum, need
 
@@ -96,6 +96,21 @@ class Estop:
     def decode(cls, p: bytes) -> "Estop":
         need(p, cls.S.size, "ESTOP")
         return cls(as_enum(EstopAction, cls.S.unpack_from(p)[0]))
+
+
+@dataclass(slots=True)
+class SetStationMode:
+    TYPE: ClassVar[int] = MsgType.STATION_MODE
+    mode: StationMode
+
+    def encode(self) -> bytes:
+        return bytes([StationMode(self.mode)])
+
+    @classmethod
+    def decode(cls, payload: bytes) -> "SetStationMode":
+        if len(payload) != 1 or payload[0] not in StationMode._value2member_map_:
+            raise DecodeError("Invalid station mode")
+        return cls(StationMode(payload[0]))
 
 
 @dataclass(slots=True)

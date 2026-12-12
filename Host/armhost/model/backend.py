@@ -124,6 +124,9 @@ class SerialBackend(RobotBackend):
     def estop(self, latch: bool = True):
         return self.link.estop(latch)
 
+    def set_station_mode(self, mode) -> Future:
+        return self.link.set_station_mode(mode)
+
     def set_host_target(self, joint: int, target_deg: float, closed_loop: bool = False) -> Future:
         return self.link.set_host_target(joint, target_deg, closed_loop)
 

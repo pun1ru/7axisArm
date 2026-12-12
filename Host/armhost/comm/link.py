@@ -21,9 +21,9 @@ from typing import Any, Callable, Protocol
 
 from ..protocol import (Ack, AckResult, ClearTorque, DecodeError, DeviceInfo, DeviceInfoReq,
                         Estop, EstopAction, ExchangeCommand, Frame, FrameFlag, FrameParser,
-                        Heartbeat, MsgType, ParamRead, ParamValue, ParamWrite, SetHostTarget,
-                        SetIkTarget, SetJointTorque, TorqueItem, decode_frame, encode_frame)
-from ..protocol.enums import HostIkAction, HostTargetAction, IkMethod, ParamType
+                        Heartbeat, JointState, MsgType, ParamRead, ParamValue, ParamWrite, SetHostTarget,
+                        SetIkTarget, SetJointTorque, SetStationMode, StationMode, TorqueItem, decode_frame, encode_frame)
+from ..protocol.enums import HostIkAction, HostTargetAction, IkMethod, ParamType, StatusFlag
 from ..protocol.params import BY_ID
 from .hexlog import HexLog
 from .mirror import ArmMirror
@@ -103,6 +103,7 @@ class ArmLink:
         self.hexlog = HexLog()
         self.mirror = ArmMirror()
         self.device_info: DeviceInfo | None = None
+        self._station_owner = False
 
         self._seq = SeqCounter()
         self._rx_seq = SeqTracker()
@@ -129,8 +130,12 @@ class ArmLink:
     def stop(self, timeout: float = 1.0) -> None:
         """退出前尽力发急停 + 清零，再关端口。"""
         if self.transport.is_connected:
-            self._send(Estop(EstopAction.LATCH))
-            self._send(ClearTorque())
+            if self.device_info and self.device_info.joint_count == 3:
+                if self._station_owner:
+                    self._send(SetStationMode(StationMode.PROTECTED))
+            else:
+                self._send(Estop(EstopAction.LATCH))
+                self._send(ClearTorque())
             time.sleep(0.05)
         self._stop.set()
         if self._timer and self._timer is not threading.current_thread():
@@ -167,6 +172,9 @@ class ArmLink:
 
     def clear_torque(self, joint_mask: int = 0xFFFFFFFF) -> Future:
         return self._request(ClearTorque(joint_mask))
+
+    def set_station_mode(self, mode: StationMode) -> Future:
+        return self._request(SetStationMode(mode), retries=0)
 
     def set_host_target(self, joint: int, target_deg: float, closed_loop: bool = False) -> Future:
         """target_deg 是多圈关节目标；旧 Host 不设置 flags，由固件按单圈绝对角兼容。"""
@@ -276,6 +284,8 @@ class ArmLink:
         if not self._alive:
             self._set_alive(True)
 
+        if isinstance(msg, JointState) and len(msg.joints) == 3:
+            self._station_owner = bool(msg.status_flags & StatusFlag.STATION_OWNER)
         self.mirror.update(msg, host_time_ns)
         self._match_reply(msg)
 
@@ -347,6 +357,8 @@ class ArmLink:
     def _on_transport_state(self, st: LinkState, reason: str) -> None:
         if st in (LinkState.RECONNECTING, LinkState.CLOSED):
             self._fail_all(LinkLostError(reason or st.value))
+            self.device_info = None
+            self._station_owner = False
             self.parser.reset()
             self._rx_seq.reset()
             self.mirror.reset_clock()

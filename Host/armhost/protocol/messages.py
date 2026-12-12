@@ -6,13 +6,13 @@ from dataclasses import dataclass
 
 from .frame import Frame
 from .msg_cmd import (ClearTorque, Estop, ExchangeCommand, ParamRead, ParamValue, ParamWrite,
-                      SetHostTarget, SetIkTarget, SetJointTorque, TorqueItem)
+                      SetHostTarget, SetIkTarget, SetJointTorque, SetStationMode, TorqueItem)
 from .msg_link import DecodeError, DeviceInfo, DeviceInfoReq, Heartbeat
 from .msg_report import (Ack, ArmPosture, CanBusStatus, Event, ExchangeState, JointRecord,
                          JointState, SystemStatus)
 
 MESSAGE_CLASSES = (Heartbeat, DeviceInfoReq, DeviceInfo, Ack, JointState, SystemStatus, Event,
-                   ArmPosture, SetJointTorque, ClearTorque, Estop, SetHostTarget, SetIkTarget,
+                   ArmPosture, SetStationMode, SetJointTorque, ClearTorque, Estop, SetHostTarget, SetIkTarget,
                    ParamRead, ParamWrite, ParamValue, ExchangeCommand, ExchangeState)
 REGISTRY = {int(c.TYPE): c for c in MESSAGE_CLASSES}
 
@@ -43,6 +43,6 @@ __all__ = [
     "DeviceInfoReq", "Estop", "Event", "ExchangeCommand", "ExchangeState", "Heartbeat",
     "JointRecord", "JointState",
     "MESSAGE_CLASSES", "ParamRead", "ParamValue", "ParamWrite", "REGISTRY", "RawMessage",
-    "SetHostTarget", "SetIkTarget", "SetJointTorque", "SystemStatus",
+    "SetStationMode", "SetHostTarget", "SetIkTarget", "SetJointTorque", "SystemStatus",
     "TorqueItem", "decode_frame", "decode_payload",
 ]

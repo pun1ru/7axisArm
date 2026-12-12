@@ -21,6 +21,7 @@ class MsgType(IntEnum):
     CLEAR_TORQUE = 0x21       # host -> mcu
     ESTOP = 0x22              # host -> mcu
     SET_HOST_TARGET = 0x23    # host -> mcu
+    STATION_MODE = 0x25
     SET_IK_TARGET = 0x24      # host -> mcu，进入/更新/退出 HOST_IK
     # 0x28~0x2F 参数
     PARAM_READ = 0x28         # host -> mcu
@@ -29,6 +30,12 @@ class MsgType(IntEnum):
     # 0x30~0x3F 预留给轨迹 / 仿真同步
     EXCHANGE_COMMAND = 0x30   # host -> ArmSim，兑换站仿真扩展
     EXCHANGE_STATE = 0x31     # ArmSim -> host，兑换站状态
+
+
+class StationMode(IntEnum):
+    PROTECTED = 0
+    GRAVITY = 1
+    PD = 2
 
 
 class ArmState(IntEnum):
@@ -73,6 +80,7 @@ class FrameFlag(IntFlag):
 class StatusFlag(IntFlag):
     """JOINT_STATE / SYSTEM_STATUS 的 status_flags"""
     NONE = 0
+    STATION_OWNER = 0x0100
     RC_ONLINE = 0x0001
     HOST_LINK_OK = 0x0002
     ESTOP_LATCHED = 0x0004
